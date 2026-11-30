@@ -87,7 +87,7 @@ allergenen laten we bewust weg. `jsonLdString()` maakt het veilig voor in een `<
 
 1. Nieuw Vercel-project uit dezelfde repo, **Root Directory** `apps/site-demo`, framework Vite.
 2. Omgevingsvariabelen: `VITE_MEP_API` (bv. `https://mep-sage.vercel.app/api`) en `VITE_MEP_TENANT` (de korte naam van de zaak).
-3. Deploy. De site toont dan de live gegevens van die zaak; wijzigingen in de beheer-app staan er binnen ongeveer een minuut.
+3. `apps/site-demo/vercel.json` regelt install en build (vanuit de repo-root, want de site gebruikt de pakketten in `packages/`). Dat bestand is nodig: de `vercel.json` in de root geldt anders ook voor dit project en probeert de API te bouwen. Deploy. De site toont dan de live gegevens van die zaak; wijzigingen in de beheer-app staan er binnen ongeveer een minuut.
 4. Voor een eigen klant kopieer je `apps/site-demo` naar een eigen map en pas je ontwerp en teksten aan.
 
 Dit is nog niet getest op een echt Vercel-project (de demo-site bouwt wel).
