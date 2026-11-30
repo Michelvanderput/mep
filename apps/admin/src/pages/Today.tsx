@@ -299,6 +299,9 @@ export function Today() {
             )}
           </>
         )}
+        <p className="hint" style={{ textAlign: "center" }}>
+          Wijzigingen staan binnen een minuut op je website.
+        </p>
       </main>
       {sheet === "override" && data && (
         <OverrideSheet

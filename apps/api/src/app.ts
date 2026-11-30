@@ -1,4 +1,3 @@
-import { zValidator } from "@hono/zod-validator";
 import { type Database, mediaAssets, memberships, submissions, tenants } from "@mep/db";
 import {
   createTenantSchema,
@@ -22,6 +21,7 @@ import { tenantRoutes } from "./routes/tenant";
 import type { Storage } from "./storage";
 import { createTenantWithOwner, SlugTakenError } from "./tenants";
 import type { Env, User } from "./types";
+import { zValidator } from "./validate";
 
 const SESSION_COOKIE = "mep_session";
 

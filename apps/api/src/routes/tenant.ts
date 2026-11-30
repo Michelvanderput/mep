@@ -1,4 +1,3 @@
-import { zValidator } from "@hono/zod-validator";
 import {
   announcements,
   auditLog,
@@ -63,6 +62,7 @@ import { InvalidImageError, processImage } from "../images";
 import type { Mailer } from "../mailer";
 import type { Storage } from "../storage";
 import { type Area, can, type Env } from "../types";
+import { zValidator } from "../validate";
 import { registerTranslationRoutes } from "./translations";
 
 export function tenantRoutes(

@@ -448,3 +448,53 @@ describe("evenementen", () => {
     expect((await send("GET", `/t/haven/events/${event.id}`, undefined, owner)).status).toBe(404);
   });
 });
+
+describe("leesbare validatiemeldingen", () => {
+  test("eerste melding staat in error, alle velden in issues; Engelse standaardtekst wordt Nederlands", async () => {
+    const owner = await addMember("sanne@example.nl", "owner");
+    const day = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Amsterdam" });
+
+    const end = await send(
+      "POST",
+      "/t/haven/events",
+      { title: "Quiz", date: day, startTime: "20:00", endTime: "19:00" },
+      owner,
+    );
+    expect(end.status).toBe(400);
+    expect(await end.json()).toMatchObject({
+      error: "Het einde moet na het begin liggen",
+      issues: [{ path: "endTime" }],
+    });
+
+    const link = await (
+      await send(
+        "POST",
+        "/t/haven/events",
+        { title: "Quiz", date: day, startTime: "20:00", ticketUrl: "http://onveilig" },
+        owner,
+      )
+    ).json();
+    expect(link.error).toBe("Begin met https://");
+
+    const repeat = await (
+      await send(
+        "POST",
+        "/t/haven/events",
+        {
+          title: "Quiz",
+          date: day,
+          startTime: "20:00",
+          repeat: "weekly",
+          repeatUntil: "2000-01-01",
+        },
+        owner,
+      )
+    ).json();
+    expect(repeat.error).toContain("einddatum van de herhaling");
+
+    // veld ontbreekt: zod-standaard is Engels, wij tonen een Nederlandse melding met het veld
+    const missing = await (await send("POST", "/t/haven/menus", {}, owner)).json();
+    expect(missing.error).toBe("Controleer de ingevulde velden (name)");
+    expect(missing.issues[0].path).toBe("name");
+  });
+});

@@ -1,10 +1,10 @@
-import { zValidator } from "@hono/zod-validator";
 import { type Database, tenants, translations } from "@mep/db";
 import { DEFAULT_LOCALE, localParts, saveTranslationSchema, setLocalesSchema } from "@mep/schemas";
 import { and, eq } from "drizzle-orm";
 import type { Hono, MiddlewareHandler } from "hono";
 import { allowedFields, listTranslatable } from "../i18n";
 import type { Env } from "../types";
+import { zValidator } from "../validate";
 
 /** Registreert de vertaal-routes op de tenant-router (die al zaak en rol laadt). */
 export function registerTranslationRoutes(
