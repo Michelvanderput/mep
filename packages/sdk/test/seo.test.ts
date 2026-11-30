@@ -233,7 +233,9 @@ describe("tijden na middernacht in de Google-data", () => {
     );
     // geen enkele specificatie sluit vroeger dan hij opent
     expect(
-      specs.every((s) => s.closes > s.opens || (s.opens === "00:00" && s.closes === "00:00")),
+      specs.every(
+        (s) => (s.closes ?? "") > (s.opens ?? "") || (s.opens === "00:00" && s.closes === "00:00"),
+      ),
     ).toBe(true);
   });
 });
