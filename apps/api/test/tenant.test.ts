@@ -498,3 +498,61 @@ describe("leesbare validatiemeldingen", () => {
     expect(missing.issues[0].path).toBe("name");
   });
 });
+
+describe("kaarten beheren", () => {
+  test("hernoemen, volgorde van kaarten en categorieën, verwijderen met alles erin", async () => {
+    const owner = await addMember("sanne@example.nl", "owner");
+    const kitchen = await addMember("lotte@example.nl", "kitchen");
+    const mk = async (name: string) =>
+      (await (await send("POST", "/t/haven/menus", { name }, owner)).json()).menu;
+    const [lunch, diner, brunch] = [await mk("Lunch"), await mk("Diner"), await mk("Brunch")];
+    const sec = async (menuId: string, name: string) =>
+      (await (await send("POST", `/t/haven/menus/${menuId}/sections`, { name }, owner)).json())
+        .section;
+    const [a, b, c] = [
+      await sec(diner.id, "Voor"),
+      await sec(diner.id, "Hoofd"),
+      await sec(diner.id, "Na"),
+    ];
+    await send("POST", `/t/haven/sections/${a.id}/items`, { name: "Soep", priceCents: 800 }, owner);
+
+    expect(
+      (await send("PATCH", `/t/haven/menus/${diner.id}`, { name: "Avond" }, owner)).status,
+    ).toBe(200);
+    expect((await send("PATCH", `/t/haven/menus/${diner.id}`, { name: " " }, owner)).status).toBe(
+      400,
+    );
+
+    // volgorde van de kaarten: Brunch, Lunch, Avond
+    expect(
+      (await send("PUT", "/t/haven/menus/order", { ids: [brunch.id, lunch.id, diner.id] }, owner))
+        .status,
+    ).toBe(200);
+    // categorieën: Na, Voor, Hoofd
+    expect(
+      (await send("PUT", `/t/haven/menus/${diner.id}/order`, { ids: [c.id, a.id, b.id] }, owner))
+        .status,
+    ).toBe(200);
+
+    const list = await (await send("GET", "/t/haven/menus", undefined, owner)).json();
+    expect(list.menus.map((m: { name: string }) => m.name)).toEqual(["Brunch", "Lunch", "Avond"]);
+    expect(list.menus[2].sections.map((s: { name: string }) => s.name)).toEqual([
+      "Na",
+      "Voor",
+      "Hoofd",
+    ]);
+    // ook publiek in dezelfde volgorde
+    const pub = await (await app.request("/public/haven/menus")).json();
+    expect(pub.menus.map((m: { name: string }) => m.name)).toEqual(["Brunch", "Lunch", "Avond"]);
+
+    expect((await send("DELETE", `/t/haven/menus/${diner.id}`, undefined, kitchen)).status).toBe(
+      200,
+    ); // keuken beheert de kaart
+    const after = await (await send("GET", "/t/haven/menus", undefined, owner)).json();
+    expect(after.menus.map((m: { name: string }) => m.name)).toEqual(["Brunch", "Lunch"]);
+    // gerechten van de verwijderde kaart zijn mee verwijderd
+    const exported = await (await send("GET", "/t/haven/export", undefined, owner)).json();
+    expect(exported.menuItems).toHaveLength(0);
+    expect(exported.menuSections).toHaveLength(0);
+  });
+});

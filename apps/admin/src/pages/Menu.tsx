@@ -63,6 +63,7 @@ export function Menu() {
     | { kind: "section" }
     | { kind: "soldout"; item: MenuItemRow }
     | { kind: "rename"; section: Section }
+    | { kind: "manage" }
   >(null);
 
   if (loading)
@@ -114,6 +115,15 @@ export function Menu() {
     if (target < 0 || target >= ids.length) return;
     [ids[index], ids[target]] = [ids[target] as string, ids[index] as string];
     run(() => api(`/t/${slug}/sections/${section.id}/order`, { method: "PUT", body: { ids } }));
+  };
+
+  const moveSection = (index: number, dir: -1 | 1) => {
+    if (!menu) return;
+    const ids = menu.sections.map((x) => x.id);
+    const target = index + dir;
+    if (target < 0 || target >= ids.length) return;
+    [ids[index], ids[target]] = [ids[target] as string, ids[index] as string];
+    run(() => api(`/t/${slug}/menus/${menu.id}/order`, { method: "PUT", body: { ids } }));
   };
 
   async function newItem() {
@@ -170,6 +180,9 @@ export function Menu() {
               <button type="button" className="chip" onClick={() => setSheet({ kind: "menu" })}>
                 + Kaart
               </button>
+              <button type="button" className="chip" onClick={() => setSheet({ kind: "manage" })}>
+                Kaart beheren
+              </button>
             </div>
             <input
               className="input"
@@ -192,7 +205,7 @@ export function Menu() {
                 </button>
               </div>
             )}
-            {menu?.sections.map((section) => {
+            {menu?.sections.map((section, sIdx) => {
               const items = needle
                 ? section.items.filter((i) => i.name.toLowerCase().includes(needle))
                 : section.items;
@@ -219,6 +232,28 @@ export function Menu() {
                       </h2>
                       <span aria-hidden>{open ? "⌃" : "⌄"}</span>
                     </button>
+                    {sorting && (
+                      <>
+                        <button
+                          type="button"
+                          className="iconbtn"
+                          aria-label={`Categorie ${section.name} omhoog`}
+                          disabled={sIdx === 0}
+                          onClick={() => moveSection(sIdx, -1)}
+                        >
+                          ▲
+                        </button>
+                        <button
+                          type="button"
+                          className="iconbtn"
+                          aria-label={`Categorie ${section.name} omlaag`}
+                          disabled={sIdx === (menu?.sections.length ?? 0) - 1}
+                          onClick={() => moveSection(sIdx, 1)}
+                        >
+                          ▼
+                        </button>
+                      </>
+                    )}
                     <button
                       type="button"
                       className="iconbtn"
@@ -379,6 +414,40 @@ export function Menu() {
           }
         />
       )}
+      {sheet?.kind === "manage" && menu && (
+        <ManageMenuSheet
+          menu={menu}
+          index={data.menus.findIndex((m) => m.id === menu.id)}
+          total={data.menus.length}
+          onClose={() => setSheet(null)}
+          onRename={(name) =>
+            run(async () => {
+              await api(`/t/${slug}/menus/${menu.id}`, { method: "PATCH", body: { name } });
+              setSheet(null);
+            }, "Kaart hernoemd")
+          }
+          onMove={(dir) => {
+            const ids = data.menus.map((m) => m.id);
+            const i = ids.indexOf(menu.id);
+            const t = i + dir;
+            if (t < 0 || t >= ids.length) return;
+            [ids[i], ids[t]] = [ids[t] as string, ids[i] as string];
+            run(() => api(`/t/${slug}/menus/order`, { method: "PUT", body: { ids } }));
+          }}
+          onDelete={() =>
+            run(async () => {
+              await api(`/t/${slug}/menus/${menu.id}`, { method: "DELETE" });
+              try {
+                sessionStorage.removeItem(storeKey);
+              } catch {
+                // niet belangrijk
+              }
+              setActiveIdState(null);
+              setSheet(null);
+            }, `Kaart ${menu.name} is verwijderd`)
+          }
+        />
+      )}
       {sheet?.kind === "soldout" && (
         <SoldOutSheet
           item={sheet.item}
@@ -480,6 +549,100 @@ function SoldOutSheet({
       ) : (
         <button type="button" className="btn ghost block" onClick={() => setPick(true)}>
           Kies een datum
+        </button>
+      )}
+    </Sheet>
+  );
+}
+
+function ManageMenuSheet({
+  menu,
+  index,
+  total,
+  onClose,
+  onRename,
+  onMove,
+  onDelete,
+}: {
+  menu: { id: string; name: string; sections: { items: unknown[] }[] };
+  index: number;
+  total: number;
+  onClose: () => void;
+  onRename: (name: string) => void;
+  onMove: (dir: -1 | 1) => void;
+  onDelete: () => void;
+}) {
+  const [name, setName] = useState(menu.name);
+  const [confirm, setConfirm] = useState(false);
+  const items = menu.sections.reduce((n, sec) => n + sec.items.length, 0);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (name.trim() && name.trim() !== menu.name) onRename(name.trim());
+  };
+  return (
+    <Sheet title={`Kaart ${menu.name}`} onClose={onClose}>
+      <form className="stack" onSubmit={submit}>
+        <div className="field">
+          <label className="label" htmlFor="mn">
+            Naam van de kaart
+          </label>
+          <input
+            id="mn"
+            className="input"
+            maxLength={80}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </div>
+        <button
+          type="submit"
+          className="btn primary block"
+          disabled={!name.trim() || name.trim() === menu.name}
+        >
+          Naam opslaan
+        </button>
+      </form>
+      <div className="stack">
+        <span className="label">Volgorde van de tabbladen</span>
+        <div className="row">
+          <button
+            type="button"
+            className="btn grow"
+            disabled={index <= 0}
+            onClick={() => onMove(-1)}
+          >
+            ← Eerder
+          </button>
+          <button
+            type="button"
+            className="btn grow"
+            disabled={index >= total - 1}
+            onClick={() => onMove(1)}
+          >
+            Later →
+          </button>
+        </div>
+      </div>
+      {confirm ? (
+        <div className="card">
+          <p className="t">
+            Kaart {menu.name} verwijderen? {menu.sections.length}{" "}
+            {menu.sections.length === 1 ? "categorie" : "categorieën"} en {items}{" "}
+            {items === 1 ? "gerecht" : "gerechten"} gaan ook weg. Dit kan niet ongedaan worden
+            gemaakt.
+          </p>
+          <div className="row">
+            <button type="button" className="btn danger grow" onClick={onDelete}>
+              Ja, verwijderen
+            </button>
+            <button type="button" className="btn grow" onClick={() => setConfirm(false)}>
+              Annuleren
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" className="btn danger block" onClick={() => setConfirm(true)}>
+          Kaart verwijderen
         </button>
       )}
     </Sheet>

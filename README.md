@@ -20,6 +20,8 @@ Evenementen zijn eenmalig of wekelijks (bv. "elke dinsdag pubquiz", met optionel
 
 Nog te doen: nieuws, aanmeldingen voor evenementen, meertaligheid, de eerste echte Vercel-deploy en Row Level Security (nu wordt tenant-scheiding in de API afgedwongen en getest).
 
+Kaarten kun je hernoemen, in volgorde zetten (tabbladen) en verwijderen (met alle categorieën en gerechten erin, na bevestiging); categorieën en gerechten verplaats je met de pijltjes onder "Sorteren". De volgorde geldt ook op de publieke site.
+
 Afwijkingen van de wireframes: gerechten worden direct live opgeslagen (geen concept/voorbeeld); sorteren gaat met pijltjes in plaats van slepen.
 
 ## Snel proberen (zonder database)

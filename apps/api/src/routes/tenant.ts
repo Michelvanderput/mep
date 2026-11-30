@@ -905,6 +905,64 @@ export function tenantRoutes(
     });
   });
 
+  // --------------------------- Kaarten beheren ---------------------------
+  r.patch("/menus/:id", need("menu"), zValidator("json", nameSchema), async (c) => {
+    const tenant = c.get("tenant");
+    const [row] = await db
+      .update(menus)
+      .set({ name: c.req.valid("json").name })
+      .where(and(eq(menus.id, c.req.param("id")), eq(menus.tenantId, tenant.id)))
+      .returning();
+    if (!row) return c.json({ error: "Kaart niet gevonden" }, 404);
+    return c.json({ ok: true });
+  });
+
+  /** Verwijdert een kaart met alle categorieën en gerechten erin (via de database-cascade). */
+  r.delete("/menus/:id", need("menu"), async (c) => {
+    const tenant = c.get("tenant");
+    await db
+      .delete(menus)
+      .where(and(eq(menus.id, c.req.param("id")), eq(menus.tenantId, tenant.id)));
+    await audit(c, "menu.delete", c.req.param("id"));
+    return c.json({ ok: true });
+  });
+
+  /** Nieuwe volgorde van de kaarten (tabbladen). Id's van andere zaken worden genegeerd. */
+  r.put("/menus/order", need("menu"), zValidator("json", orderSchema), async (c) => {
+    const tenant = c.get("tenant");
+    const { ids } = c.req.valid("json");
+    await db.transaction(async (tx) => {
+      for (const [position, id] of ids.entries()) {
+        await tx
+          .update(menus)
+          .set({ position })
+          .where(and(eq(menus.id, id), eq(menus.tenantId, tenant.id)));
+      }
+    });
+    return c.json({ ok: true });
+  });
+
+  /** Nieuwe volgorde van de categorieën binnen één kaart. */
+  r.put("/menus/:id/order", need("menu"), zValidator("json", orderSchema), async (c) => {
+    const tenant = c.get("tenant");
+    const { ids } = c.req.valid("json");
+    await db.transaction(async (tx) => {
+      for (const [position, id] of ids.entries()) {
+        await tx
+          .update(menuSections)
+          .set({ position })
+          .where(
+            and(
+              eq(menuSections.id, id),
+              eq(menuSections.tenantId, tenant.id),
+              eq(menuSections.menuId, c.req.param("id")),
+            ),
+          );
+      }
+    });
+    return c.json({ ok: true });
+  });
+
   // --------------------------- Meldingen ---------------------------
   r.post(
     "/announcements",
