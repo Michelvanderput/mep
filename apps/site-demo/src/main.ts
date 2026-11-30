@@ -247,6 +247,12 @@ function renderBadge(hours: Hours) {
   el.dataset.open = String(s.open);
 }
 
+// Allergenen: onbekend toont altijd "vraag de bediening", zodat een gast stilte nooit als "veilig" leest.
+function allergenTag(item: { allergens: string[] | null }) {
+  const a = mep.allergenInfo(item);
+  return `<span class="al${a.status === "unknown" ? " unknown" : ""}">${esc(a.text)}</span>`;
+}
+
 function renderMenus(menus: Menu[]) {
   const withItems = menus.filter((m) => m.sections.some((s) => s.items.length > 0));
   const tabs = $("menu-tabs");
@@ -263,11 +269,7 @@ function renderMenus(menus: Menu[]) {
               ${i.photo ? `<img src="${mep.photoUrl(i.photo.id, 400)}" srcset="${mep.photoSrcSet(i.photo.id)}" sizes="96px" width="96" height="96" alt="" loading="lazy">` : ""}
               <div class="body"><div class="line"><b>${esc(i.name)}</b><span class="price">${formatPrice(i.priceCents)}</span></div>
                 ${i.description ? `<p>${esc(i.description)}</p>` : ""}
-                <p class="tags">${i.diets.map((d) => `<span>${mep.dietLabel(d)}</span>`).join("")}${
-                  i.allergens && i.allergens.length
-                    ? `<span class="al">${t("contains")}: ${i.allergens.map(mep.allergenLabel).join(", ")}</span>`
-                    : ""
-                }${i.available ? "" : `<span class="al">${t("soldOut")}</span>`}</p></div></li>`,
+                <p class="tags">${i.diets.map((d) => `<span>${mep.dietLabel(d)}</span>`).join("")}${allergenTag(i)}${i.available ? "" : `<span class="al">${t("soldOut")}</span>`}</p></div></li>`,
             )
             .join("")}</ul>`,
       )

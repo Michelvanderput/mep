@@ -50,6 +50,13 @@
       "when": 1795791574868,
       "tag": "0006_salty_garia",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796042532183,
+      "tag": "0007_reset_unverified_allergens",
+      "breakpoints": true
     }
   ]
 }

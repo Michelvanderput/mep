@@ -40,6 +40,8 @@ export function ItemEditor() {
   const [price, setPrice] = useState("");
   const [sectionId, setSectionId] = useState("");
   const [allergens, setAllergens] = useState<string[]>([]);
+  // Expliciete keuze: "unknown" (nog niet gecontroleerd), "none" (bewust geen) of "some" (lijst).
+  const [allergenMode, setAllergenMode] = useState<"unknown" | "none" | "some">("unknown");
   const [diets, setDiets] = useState<string[]>([]);
   const [mediaId, setMediaId] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
@@ -55,6 +57,9 @@ export function ItemEditor() {
     setPrice(i ? (i.priceCents / 100).toFixed(2).replace(".", ",") : "");
     setSectionId(i?.sectionId ?? params.get("sectie") ?? data.sections[0]?.id ?? "");
     setAllergens(i?.allergens ?? []);
+    setAllergenMode(
+      !i || !i.allergensChecked ? "unknown" : i.allergens.length > 0 ? "some" : "none",
+    );
     setDiets(i?.diets ?? []);
     setMediaId(i?.mediaId ?? null);
   }, [data, params]);
@@ -71,10 +76,23 @@ export function ItemEditor() {
     const cents = parsePriceToCents(price);
     if (!name.trim()) return setProblem("Geef het gerecht een naam");
     if (cents === null) return setProblem("Vul een prijs in, bijvoorbeeld 14,50");
+    if (allergenMode === "some" && allergens.length === 0)
+      return setProblem(
+        "Kies minstens één allergeen, of kies Geen allergenen of Nog niet gecontroleerd",
+      );
     setProblem("");
     setBusy(true);
     try {
-      const body = { name, description, priceCents: cents, allergens, diets, sectionId, mediaId };
+      const body = {
+        name,
+        description,
+        priceCents: cents,
+        allergens: allergenMode === "some" ? allergens : [],
+        allergensChecked: allergenMode !== "unknown",
+        diets,
+        sectionId,
+        mediaId,
+      };
       if (isNew) await api(`/t/${slug}/sections/${sectionId}/items`, { method: "POST", body });
       else await api(`/t/${slug}/items/${id}`, { method: "PATCH", body });
       toast(isNew ? `${name} is toegevoegd` : "Opgeslagen");
@@ -198,22 +216,53 @@ export function ItemEditor() {
             <legend className="label" style={{ marginBottom: 6 }}>
               Allergenen
             </legend>
-            <div className="chips">
-              {ALLERGENS.map((a) => (
-                <button
-                  key={a.id}
-                  type="button"
-                  className="chip allergen"
-                  aria-pressed={allergens.includes(a.id)}
-                  onClick={() => setAllergens(flip(allergens, a.id))}
-                >
-                  {a.label}
-                </button>
-              ))}
+            <div className="chips" role="group" aria-label="Allergenen gecontroleerd?">
+              <button
+                type="button"
+                className="chip"
+                aria-pressed={allergenMode === "unknown"}
+                onClick={() => setAllergenMode("unknown")}
+              >
+                Nog niet gecontroleerd
+              </button>
+              <button
+                type="button"
+                className="chip"
+                aria-pressed={allergenMode === "none"}
+                onClick={() => setAllergenMode("none")}
+              >
+                Geen allergenen
+              </button>
+              <button
+                type="button"
+                className="chip"
+                aria-pressed={allergenMode === "some"}
+                onClick={() => setAllergenMode("some")}
+              >
+                Bevat allergenen
+              </button>
             </div>
+            {allergenMode === "some" && (
+              <div className="chips" role="group" aria-label="Welke allergenen">
+                {ALLERGENS.map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    className="chip allergen"
+                    aria-pressed={allergens.includes(a.id)}
+                    onClick={() => setAllergens(flip(allergens, a.id))}
+                  >
+                    {a.label}
+                  </button>
+                ))}
+              </div>
+            )}
             <span className="hint">
-              Vink alles aan wat erin zit. Zit er niets in, laat dan alles leeg: je bevestigt dat
-              met Opslaan.
+              {allergenMode === "unknown"
+                ? "Op je site staat dan: vraag de bediening naar de allergenen."
+                : allergenMode === "none"
+                  ? "Je bevestigt dat dit gerecht geen van de 14 allergenen bevat. Gasten zien dat op je site."
+                  : "Vink alles aan wat erin zit, ook sporen die je bewust gebruikt."}
             </span>
           </fieldset>
           <fieldset className="field" style={{ border: 0, padding: 0, margin: 0 }}>

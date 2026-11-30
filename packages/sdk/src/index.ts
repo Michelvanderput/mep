@@ -1,4 +1,6 @@
 import {
+  type AllergenInfo,
+  allergenInfoFor,
   allergenLabelFor,
   computeOpenStatus,
   dictFor,
@@ -197,6 +199,9 @@ export function createClient(opts: MepClientOptions) {
     /** Openingstijden per dag(groep) in de taal van de client. */
     week: (schedule: WeekSchedule) => weekRowsGrouped(schedule, opts.lang),
     allergenLabel: (id: string) => allergenLabelFor(id, opts.lang),
+    /** Veilige allergenen-tekst voor een gerecht: onbekend toont "vraag de bediening", nooit niets. */
+    allergenInfo: (item: { allergens: string[] | null }): AllergenInfo =>
+      allergenInfoFor(item, opts.lang),
     dietLabel: (id: string) => dietLabelFor(id, opts.lang),
     /** "vrijdag 27 november" / "Friday, November 27". */
     formatDate: (isoDate: string) => formatDateLong(isoDate, opts.lang),
@@ -286,3 +291,7 @@ export const contactFields = (page: Page): ContactPage => {
   };
 };
 export { type JsonLdInput, jsonLdString, restaurantJsonLd } from "./seo";
+
+export type { AllergenInfo };
+export const allergenInfo = (item: { allergens: string[] | null }, lang?: string) =>
+  allergenInfoFor(item, lang);

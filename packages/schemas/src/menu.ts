@@ -47,6 +47,11 @@ export const itemInputSchema = z.object({
   description: z.string().trim().max(500).default(""),
   priceCents: z.number().int().min(0).max(1_000_000),
   allergens: z.array(z.enum(ALLERGEN_IDS)).default([]),
+  /**
+   * Heeft een mens de allergenen bekeken? `false` = onbekend (de site toont dan "vraag de bediening");
+   * `true` met een lege lijst = bewust "geen allergenen". Een niet-lege lijst telt altijd als bekeken.
+   */
+  allergensChecked: z.boolean().default(false),
   diets: z.array(z.enum(DIET_IDS)).default([]),
   sectionId: z.string().uuid().optional(),
   /** Foto uit de mediabibliotheek; null = geen foto. */

@@ -113,3 +113,35 @@ describe("sdk in andere talen", () => {
     expect(nl.week(hours.venue)[0]).toEqual({ days: "ma", text: "Gesloten" });
   });
 });
+
+describe("allergenInfo", () => {
+  const nl = createClient({
+    baseUrl: "https://x/api",
+    tenant: "t",
+    fetch: (async () => new Response("{}")) as typeof fetch,
+  });
+  const en = createClient({
+    baseUrl: "https://x/api",
+    tenant: "t",
+    fetch: (async () => new Response("{}")) as typeof fetch,
+    lang: "en",
+  });
+
+  test("onbekend is nooit stil: altijd een tekst; geen en lijst zijn gescheiden", () => {
+    expect(nl.allergenInfo({ allergens: null })).toEqual({
+      status: "unknown",
+      text: "Allergenen: vraag het de bediening",
+      labels: [],
+    });
+    expect(en.allergenInfo({ allergens: null }).text).toBe("Allergens: please ask our staff");
+    expect(nl.allergenInfo({ allergens: [] })).toMatchObject({
+      status: "none",
+      text: "Geen allergenen",
+    });
+    expect(en.allergenInfo({ allergens: ["fish", "nuts"] })).toEqual({
+      status: "list",
+      text: "Contains: Fish, Tree nuts",
+      labels: ["Fish", "Tree nuts"],
+    });
+  });
+});

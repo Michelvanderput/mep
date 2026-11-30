@@ -317,7 +317,7 @@ export function Menu() {
                               ))}
                               {!item.allergensChecked && (
                                 <span className="pill warn" style={{ marginLeft: 6 }}>
-                                  Allergenen?
+                                  Allergenen controleren
                                 </span>
                               )}
                               {item.unavailable && (

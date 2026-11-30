@@ -266,3 +266,39 @@ export const formatDateLong = (isoDate: string, lang?: string) =>
       timeZone: "UTC",
     },
   );
+
+const ALLERGEN_TEXT: Record<LocaleId, { unknown: string; none: string; contains: string }> = {
+  nl: { unknown: "Allergenen: vraag het de bediening", none: "Geen allergenen", contains: "Bevat" },
+  en: { unknown: "Allergens: please ask our staff", none: "No allergens", contains: "Contains" },
+  de: {
+    unknown: "Allergene: bitte fragen Sie unser Team",
+    none: "Keine Allergene",
+    contains: "Enthält",
+  },
+  fr: {
+    unknown: "Allergènes : demandez à notre équipe",
+    none: "Sans allergènes",
+    contains: "Contient",
+  },
+};
+
+export interface AllergenInfo {
+  /** unknown = nog niet gecontroleerd (NOOIT als "veilig" tonen), none = bewust geen, list = bevat. */
+  status: "unknown" | "none" | "list";
+  /** Kant-en-klare tekst in de gevraagde taal. */
+  text: string;
+  /** De allergenen zelf, vertaald (leeg bij unknown/none). */
+  labels: string[];
+}
+
+/**
+ * Wat een site over allergenen van een gerecht mag zeggen. `allergens === null` betekent dat de
+ * ondernemer ze niet heeft gecontroleerd: toon dan altijd "vraag de bediening" en nooit niets.
+ */
+export function allergenInfoFor(item: { allergens: string[] | null }, lang?: string): AllergenInfo {
+  const t = ALLERGEN_TEXT[(lang && lang in ALLERGEN_TEXT ? lang : DEFAULT_LOCALE) as LocaleId];
+  if (item.allergens === null) return { status: "unknown", text: t.unknown, labels: [] };
+  if (item.allergens.length === 0) return { status: "none", text: t.none, labels: [] };
+  const labels = item.allergens.map((a) => allergenLabelFor(a, lang));
+  return { status: "list", text: `${t.contains}: ${labels.join(", ")}`, labels };
+}

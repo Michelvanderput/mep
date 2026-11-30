@@ -618,3 +618,56 @@ describe("instellingen en activiteit", () => {
     expect([...times].sort((x, y) => y - x)).toEqual(times);
   });
 });
+
+describe("allergenen: expliciet bevestigd", () => {
+  test("onbekend, bewust geen en lijst; opslaan van iets anders verandert niets aan de status", async () => {
+    const owner = await addMember("sanne@example.nl", "owner");
+    const { menu } = await (await send("POST", "/t/haven/menus", { name: "Diner" }, owner)).json();
+    const { section } = await (
+      await send("POST", `/t/haven/menus/${menu.id}/sections`, { name: "Voor" }, owner)
+    ).json();
+    const add = async (body: object) =>
+      (
+        await (
+          await send(
+            "POST",
+            `/t/haven/sections/${section.id}/items`,
+            { priceCents: 800, ...body },
+            owner,
+          )
+        ).json()
+      ).item;
+    const pub = async () =>
+      (await (await app.request("/public/haven/menus")).json()).menus[0].sections[0].items;
+
+    // zonder expliciete keuze: onbekend (niet "geen")
+    const unknown = await add({ name: "Zonder keuze" });
+    expect(unknown.allergensChecked).toBe(false);
+    // bewust geen allergenen
+    const none = await add({ name: "Bewust geen", allergensChecked: true });
+    expect(none).toMatchObject({ allergensChecked: true, allergens: [] });
+    // een lijst telt altijd als bekeken, ook zonder vlag
+    const some = await add({ name: "Met lijst", allergens: ["fish"] });
+    expect(some.allergensChecked).toBe(true);
+
+    const items = await pub();
+    expect(items.find((i: { name: string }) => i.name === "Zonder keuze").allergens).toBeNull();
+    expect(items.find((i: { name: string }) => i.name === "Bewust geen").allergens).toEqual([]);
+    expect(items.find((i: { name: string }) => i.name === "Met lijst").allergens).toEqual(["fish"]);
+
+    // de prijs wijzigen mag een onbekende status niet stilletjes "gecontroleerd" maken
+    await send(
+      "PATCH",
+      `/t/haven/items/${unknown.id}`,
+      { name: "Zonder keuze", priceCents: 900, allergens: [], allergensChecked: false },
+      owner,
+    );
+    expect(
+      (await pub()).find((i: { name: string }) => i.name === "Zonder keuze").allergens,
+    ).toBeNull();
+
+    // Vandaag telt de onbekende gerechten
+    const today = await (await send("GET", "/t/haven/today", undefined, owner)).json();
+    expect(today.checklist.missingAllergens).toBe(1);
+  });
+});
