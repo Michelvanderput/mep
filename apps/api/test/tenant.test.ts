@@ -556,3 +556,65 @@ describe("kaarten beheren", () => {
     expect(exported.menuSections).toHaveLength(0);
   });
 });
+
+describe("instellingen en activiteit", () => {
+  test("eigenaar wijzigt naam en soort; manager en keuken niet; validatie", async () => {
+    const owner = await addMember("sanne@example.nl", "owner");
+    const manager = await addMember("mo@example.nl", "manager");
+    const kitchen = await addMember("lotte@example.nl", "kitchen");
+
+    const get = await (await send("GET", "/t/haven/settings", undefined, owner)).json();
+    expect(get).toMatchObject({ name: "De Haven", slug: "haven", type: "restaurant" });
+
+    expect(
+      (await send("PATCH", "/t/haven/settings", { name: "Nieuwe Naam", type: "cafe" }, owner))
+        .status,
+    ).toBe(200);
+    expect(await (await send("GET", "/t/haven/settings", undefined, owner)).json()).toMatchObject({
+      name: "Nieuwe Naam",
+      type: "cafe",
+    });
+    expect((await (await app.request("/public/haven/info")).json()).name).toBe("Nieuwe Naam");
+
+    const bad = await send("PATCH", "/t/haven/settings", { name: "x", type: "cafe" }, owner);
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).error).toContain("minstens 2 tekens");
+    expect(
+      (await send("PATCH", "/t/haven/settings", { name: "Naam", type: "kasteel" }, owner)).status,
+    ).toBe(400);
+
+    for (const [who, cookie] of [
+      ["manager", manager],
+      ["keuken", kitchen],
+    ] as const) {
+      expect(
+        (await send("PATCH", "/t/haven/settings", { name: "Gehackt", type: "cafe" }, cookie))
+          .status,
+        who,
+      ).toBe(403);
+      expect((await send("GET", "/t/haven/activity", undefined, cookie)).status).toBe(403);
+    }
+  });
+
+  test("activiteit toont wie wat deed, alleen van deze zaak", async () => {
+    const owner = await addMember("sanne@example.nl", "owner");
+    const kitchen = await addMember("lotte@example.nl", "kitchen");
+    await send("POST", "/t/haven/menus", { name: "Diner" }, kitchen);
+    const { menu } = await (await send("POST", "/t/haven/menus", { name: "Lunch" }, owner)).json();
+    await send("DELETE", `/t/haven/menus/${menu.id}`, undefined, owner);
+    await send("PATCH", "/t/haven/settings", { name: "Nieuw", type: "bar" }, owner);
+
+    const [other] = await db.insert(tenants).values({ slug: "ander", name: "Ander" }).returning();
+    const otherOwner = await addMember("piet@example.nl", "owner", other?.id);
+    await send("PATCH", "/t/ander/settings", { name: "Ander2", type: "cafe" }, otherOwner);
+
+    const { activity } = await (await send("GET", "/t/haven/activity", undefined, owner)).json();
+    const actions = activity.map((a: { action: string }) => a.action);
+    expect(actions).toEqual(expect.arrayContaining(["menu.delete", "settings.update"]));
+    expect(activity[0]).toMatchObject({ action: "settings.update", email: "sanne@example.nl" });
+    expect(activity.every((a: { email: string }) => a.email !== "piet@example.nl")).toBe(true);
+    // nieuwste eerst
+    const times = activity.map((a: { createdAt: string }) => new Date(a.createdAt).getTime());
+    expect([...times].sort((x, y) => y - x)).toEqual(times);
+  });
+});

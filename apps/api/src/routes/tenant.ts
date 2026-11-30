@@ -47,6 +47,7 @@ import {
   soldOutSchema,
   specialInputSchema,
   submissionPatchSchema,
+  TENANT_TYPES,
   templateFor,
   type WeekSchedule,
   weekScheduleSchema,
@@ -961,6 +962,52 @@ export function tenantRoutes(
       }
     });
     return c.json({ ok: true });
+  });
+
+  // --------------------------- Instellingen en activiteit (alleen eigenaar) ---------------------------
+  const settingsSchema = z.object({
+    name: z.string().trim().min(2, "Geef je zaak een naam van minstens 2 tekens").max(100),
+    type: z.enum(TENANT_TYPES),
+  });
+
+  r.get("/settings", need("settings"), (c) => {
+    const t = c.get("tenant");
+    return c.json({
+      name: t.name,
+      type: t.type,
+      slug: t.slug,
+      timezone: t.timezone,
+      locales: t.locales,
+    });
+  });
+
+  r.patch("/settings", need("settings"), zValidator("json", settingsSchema), async (c) => {
+    const tenant = c.get("tenant");
+    const b = c.req.valid("json");
+    await db.update(tenants).set({ name: b.name, type: b.type }).where(eq(tenants.id, tenant.id));
+    await audit(c, "settings.update");
+    return c.json({ ok: true });
+  });
+
+  /** Wie heeft wat wanneer gewijzigd (nieuwste eerst). */
+  r.get("/activity", need("settings"), async (c) => {
+    const tenant = c.get("tenant");
+    const limit = Math.min(100, Math.max(1, Number(c.req.query("limit")) || 50));
+    const rows = await db
+      .select({
+        id: auditLog.id,
+        action: auditLog.action,
+        entityId: auditLog.entityId,
+        createdAt: auditLog.createdAt,
+        email: usersTable.email,
+        name: usersTable.name,
+      })
+      .from(auditLog)
+      .leftJoin(usersTable, eq(usersTable.id, auditLog.userId))
+      .where(eq(auditLog.tenantId, tenant.id))
+      .orderBy(desc(auditLog.createdAt))
+      .limit(limit);
+    return c.json({ activity: rows });
   });
 
   // --------------------------- Meldingen ---------------------------

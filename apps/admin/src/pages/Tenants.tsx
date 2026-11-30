@@ -12,7 +12,7 @@ interface TenantRow {
   status: string;
 }
 
-const TYPE_LABELS: Record<string, string> = {
+export const TYPE_LABELS: Record<string, string> = {
   restaurant: "Restaurant",
   cafe: "Café",
   lunchroom: "Lunchroom",

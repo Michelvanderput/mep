@@ -20,6 +20,8 @@ export interface TenantCtx {
   can: (area: Area) => boolean;
   /** Voor de badge op het Inbox-tabblad. */
   setInboxCount: (n: number) => void;
+  /** Haalt de gebruiker en zijn zaken opnieuw op (bv. na het hernoemen van de zaak). */
+  refreshMe: () => void;
 }
 const Ctx = createContext<TenantCtx | null>(null);
 export function useTenant(): TenantCtx {
@@ -62,7 +64,7 @@ export function TenantShell() {
   ];
 
   return (
-    <Ctx.Provider value={{ slug, name, role, me, can, setInboxCount }}>
+    <Ctx.Provider value={{ slug, name, role, me, can, setInboxCount, refreshMe: reload }}>
       <div className="app">
         <Outlet />
       </div>

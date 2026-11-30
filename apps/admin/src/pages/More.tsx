@@ -9,7 +9,7 @@ const ROLE_NL = {
   kitchen: "Keuken",
   staff: "Medewerker",
 } as const;
-const SOON = ["Nieuws en acties", "Instellingen"];
+const SOON = ["Nieuws en acties"];
 
 export function More() {
   const { slug, name, role, me, can } = useTenant();
@@ -45,6 +45,19 @@ export function More() {
         )}
         {can("settings") && (
           <>
+            <Link
+              to={`/t/${slug}/instellingen`}
+              className="card"
+              style={{ textDecoration: "none", color: "inherit" }}
+            >
+              <div className="row">
+                <div className="grow">
+                  <div className="t">Instellingen</div>
+                  <div className="s">Naam van je zaak en wie wat heeft gewijzigd</div>
+                </div>
+                <span aria-hidden>›</span>
+              </div>
+            </Link>
             <Link
               to={`/t/${slug}/team`}
               className="card"

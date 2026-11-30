@@ -11,6 +11,7 @@ import { More } from "./pages/More";
 import { PageEditor } from "./pages/PageEditor";
 import { PagesList } from "./pages/Pages";
 import { Photos } from "./pages/Photos";
+import { Settings } from "./pages/Settings";
 import { Team } from "./pages/Team";
 import { TenantShell } from "./pages/TenantShell";
 import { Tenants } from "./pages/Tenants";
@@ -32,6 +33,7 @@ export function App() {
         <Route path="inbox" element={<Inbox />} />
         <Route path="fotos" element={<Photos />} />
         <Route path="team" element={<Team />} />
+        <Route path="instellingen" element={<Settings />} />
         <Route path="vertalingen" element={<Translations />} />
         <Route path="evenementen" element={<EventsList />} />
         <Route path="evenementen/:id" element={<EventEditor />} />
