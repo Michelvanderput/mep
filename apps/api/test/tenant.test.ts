@@ -71,7 +71,7 @@ describe("openingstijden", () => {
     expect((await send("PUT", "/t/haven/hours/venue", { schedule: week }, cookie)).status).toBe(
       200,
     );
-    const bad = [[{ open: "20:00", close: "10:00" }], [], [], [], [], [], []];
+    const bad = [[{ open: "20:00", close: "20:00" }], [], [], [], [], [], []];
     expect((await send("PUT", "/t/haven/hours/venue", { schedule: bad }, cookie)).status).toBe(400);
 
     const got = await (await send("GET", "/t/haven/hours", undefined, cookie)).json();
@@ -669,5 +669,69 @@ describe("allergenen: expliciet bevestigd", () => {
     // Vandaag telt de onbekende gerechten
     const today = await (await send("GET", "/t/haven/today", undefined, owner)).json();
     expect(today.checklist.missingAllergens).toBe(1);
+  });
+});
+
+describe("tijden na middernacht via de API", () => {
+  test("opslaan mag, overlap en doorlopen in het midden niet; status klopt", async () => {
+    const owner = await addMember("sanne@example.nl", "owner");
+    const late = [{ open: "18:00", close: "02:00" }];
+    const week = (d: unknown) => [[], [], [], [], d, [], []];
+
+    expect(
+      (await send("PUT", "/t/haven/hours/venue", { schedule: week(late) }, owner)).status,
+    ).toBe(200);
+    const stored = await (await send("GET", "/t/haven/hours", undefined, owner)).json();
+    expect(stored.venue[4]).toEqual(late);
+
+    const mid = await send(
+      "PUT",
+      "/t/haven/hours/venue",
+      {
+        schedule: week([
+          { open: "12:00", close: "02:00" },
+          { open: "18:00", close: "23:00" },
+        ]),
+      },
+      owner,
+    );
+    expect(mid.status).toBe(400);
+    expect((await mid.json()).error).toContain("laatste tijdvak");
+    const overlap = await send(
+      "PUT",
+      "/t/haven/hours/venue",
+      {
+        schedule: week([
+          { open: "12:00", close: "15:00" },
+          { open: "14:00", close: "18:00" },
+        ]),
+      },
+      owner,
+    );
+    expect((await overlap.json()).error).toContain("overlappen");
+    expect(
+      (
+        await send(
+          "PUT",
+          "/t/haven/hours/venue",
+          { schedule: week([{ open: "18:00", close: "18:00" }]) },
+          owner,
+        )
+      ).status,
+    ).toBe(400);
+
+    // vandaag afwijkend tot na middernacht mag ook
+    expect(
+      (
+        await send(
+          "POST",
+          "/t/haven/today/override",
+          { mode: "hours", slots: [{ open: "20:00", close: "01:00" }] },
+          owner,
+        )
+      ).status,
+    ).toBe(200);
+    const pub = await (await app.request("/public/haven/hours")).json();
+    expect(pub.exceptions.at(-1).slots).toEqual([{ open: "20:00", close: "01:00" }]);
   });
 });

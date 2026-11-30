@@ -1,3 +1,4 @@
+import { addDays } from "@mep/schemas";
 import type { Hours, Menu, Page, TenantInfo } from "./index";
 
 const DAYS_EN = [
@@ -89,35 +90,40 @@ export function restaurantJsonLd(input: JsonLdInput): Record<string, unknown> {
   if (sameAs.length > 0) out.sameAs = sameAs;
 
   // Weekschema: één specificatie per dag en tijdvak. Uitzonderingen als aparte periodes.
+  // Een tijdvak dat na middernacht doorloopt (18:00–01:00) splitsen we in twee delen: de avond en
+  // de nacht erna op de volgende dag. Dat is de vorm die Google betrouwbaar leest.
   const specs: Record<string, unknown>[] = [];
-  hours.venue.forEach((slots, i) => {
-    for (const s of slots) {
-      specs.push({
-        "@type": "OpeningHoursSpecification",
-        dayOfWeek: DAYS_EN[i],
-        opens: s.open,
-        closes: s.close,
-      });
+  const part = (open: string, close: string, extra: Record<string, unknown>) => ({
+    "@type": "OpeningHoursSpecification",
+    opens: open,
+    closes: close,
+    ...extra,
+  });
+  const addSlot = (
+    slot: { open: string; close: string },
+    day: (offset: number) => Record<string, unknown>,
+  ) => {
+    if (slot.close > slot.open) {
+      specs.push(part(slot.open, slot.close, day(0)));
+    } else if (slot.close === "00:00") {
+      specs.push(part(slot.open, "23:59", day(0)));
+    } else {
+      specs.push(part(slot.open, "23:59", day(0)));
+      specs.push(part("00:00", slot.close, day(1)));
     }
+  };
+  hours.venue.forEach((slots, i) => {
+    for (const s of slots) addSlot(s, (offset) => ({ dayOfWeek: DAYS_EN[(i + offset) % 7] }));
   });
   for (const e of hours.exceptions) {
     if (e.closed || e.slots.length === 0) {
       // schema.org: opens en closes beide 00:00 = die dag gesloten
-      specs.push({
-        "@type": "OpeningHoursSpecification",
-        opens: "00:00",
-        closes: "00:00",
-        validFrom: e.date,
-        validThrough: e.date,
-      });
+      specs.push(part("00:00", "00:00", { validFrom: e.date, validThrough: e.date }));
     } else {
       for (const s of e.slots) {
-        specs.push({
-          "@type": "OpeningHoursSpecification",
-          opens: s.open,
-          closes: s.close,
-          validFrom: e.date,
-          validThrough: e.date,
+        addSlot(s, (offset) => {
+          const d = addDays(e.date, offset);
+          return { validFrom: d, validThrough: d };
         });
       }
     }

@@ -194,3 +194,112 @@ describe("vertaalde labels", () => {
     expect(formatDateLong("2026-11-27", "nl")).toMatch(/vrijdag/);
   });
 });
+
+import {
+  crossesMidnight,
+  daySlotsSchema,
+  slotSchema,
+  validateDaySlots,
+  weekScheduleSchema,
+} from "../src";
+
+describe("tijden na middernacht", () => {
+  // Vrijdag en zaterdag 18:00–02:00; verder gesloten. Weekdag 4 = vrijdag, 5 = zaterdag.
+  const late = [{ open: "18:00", close: "02:00" }];
+  const week: WeekSchedule = [[], [], [], [], late, late, []];
+  const tz = "Europe/Amsterdam";
+  const at = (
+    iso: string,
+    exceptions: { date: string; closed: boolean; slots: { open: string; close: string }[] }[] = [],
+  ) => computeOpenStatus({ schedule: week, exceptions, now: new Date(iso), timeZone: tz });
+  // 2026-05-15 is een vrijdag; Amsterdam = UTC+2
+
+  test("vrijdagavond: eerst gesloten, dan open tot 02:00", () => {
+    expect(at("2026-05-15T14:00:00Z")).toMatchObject({
+      open: false,
+      state: "opens_later",
+      time: "18:00",
+    }); // 16:00
+    expect(at("2026-05-15T21:00:00Z")).toMatchObject({
+      open: true,
+      time: "02:00",
+      label: "Nu open · tot 02:00",
+    }); // 23:00
+  });
+
+  test("de nacht erna: zaterdag 01:00 is nog open, 02:00 niet meer", () => {
+    expect(at("2026-05-15T23:00:00Z")).toMatchObject({ open: true, time: "02:00" }); // za 01:00
+    expect(at("2026-05-16T00:00:00Z")).toMatchObject({ open: false }); // za 02:00 precies
+  });
+
+  test("zondagnacht: de zaterdagavond loopt door naar zondag 01:00", () => {
+    expect(at("2026-05-16T23:00:00Z")).toMatchObject({ open: true, time: "02:00" }); // zo 01:00
+  });
+
+  test("maandagnacht is gesloten omdat zondag niet doorloopt", () => {
+    expect(at("2026-05-17T23:00:00Z").open).toBe(false); // ma 01:00
+  });
+
+  test("uitzonderingen: gesloten vrijdag snijdt de nacht erna af; zaterdag dicht laat vrijdagnacht onaangetast", () => {
+    // vrijdag 15 mei gesloten: zaterdag 01:00 niet open (er was geen vrijdagavond)
+    expect(at("2026-05-15T23:00:00Z", [{ date: "2026-05-15", closed: true, slots: [] }]).open).toBe(
+      false,
+    );
+    // zaterdag 16 mei gesloten: de nacht van vrijdag op zaterdag (za 01:00) blijft open
+    expect(at("2026-05-15T23:00:00Z", [{ date: "2026-05-16", closed: true, slots: [] }]).open).toBe(
+      true,
+    );
+    // vrijdag met afwijkende tijden tot 00:30: za 01:00 dicht, za 00:15 nog open
+    const ex = [{ date: "2026-05-15", closed: false, slots: [{ open: "18:00", close: "00:30" }] }];
+    expect(at("2026-05-15T22:15:00Z", ex).open).toBe(true); // za 00:15
+    expect(at("2026-05-15T23:00:00Z", ex).open).toBe(false); // za 01:00
+  });
+
+  test("tot 00:00 betekent middernacht", () => {
+    const w: WeekSchedule = [[], [], [], [], [{ open: "18:00", close: "00:00" }], [], []];
+    const s = (iso: string) =>
+      computeOpenStatus({ schedule: w, exceptions: [], now: new Date(iso), timeZone: tz });
+    expect(s("2026-05-15T21:00:00Z")).toMatchObject({ open: true, time: "00:00" }); // 23:00
+    expect(s("2026-05-15T22:00:00Z").open).toBe(false); // 00:00 zaterdag
+  });
+});
+
+describe("validatie van tijdvakken", () => {
+  test("hetzelfde moment mag niet, na middernacht mag wel", () => {
+    expect(slotSchema.safeParse({ open: "18:00", close: "18:00" }).success).toBe(false);
+    expect(slotSchema.safeParse({ open: "18:00", close: "01:00" }).success).toBe(true);
+    expect(crossesMidnight({ open: "18:00", close: "01:00" })).toBe(true);
+    expect(crossesMidnight({ open: "12:00", close: "14:00" })).toBe(false);
+  });
+
+  test("alleen het laatste tijdvak mag doorlopen en tijdvakken mogen niet overlappen", () => {
+    expect(
+      validateDaySlots([
+        { open: "12:00", close: "14:30" },
+        { open: "18:00", close: "01:00" },
+      ]),
+    ).toBeNull();
+    expect(
+      validateDaySlots([
+        { open: "12:00", close: "02:00" },
+        { open: "18:00", close: "23:00" },
+      ]),
+    ).toMatch(/laatste tijdvak/);
+    expect(
+      validateDaySlots([
+        { open: "12:00", close: "15:00" },
+        { open: "14:00", close: "18:00" },
+      ]),
+    ).toMatch(/overlappen/);
+    expect(
+      daySlotsSchema.safeParse([
+        { open: "12:00", close: "15:00" },
+        { open: "14:00", close: "18:00" },
+      ]).success,
+    ).toBe(false);
+    expect(
+      weekScheduleSchema.safeParse([[{ open: "18:00", close: "01:00" }], [], [], [], [], [], []])
+        .success,
+    ).toBe(true);
+  });
+});

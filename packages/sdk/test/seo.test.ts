@@ -181,3 +181,59 @@ describe("restaurantJsonLd", () => {
     expect(JSON.parse(s).name).toBe("</script><script>alert(1)</script>");
   });
 });
+
+describe("tijden na middernacht in de Google-data", () => {
+  test("een tijdvak over middernacht wordt een avond- en een nachtdeel op de volgende dag", () => {
+    const night: Hours = {
+      ...hours,
+      venue: [
+        [],
+        [],
+        [],
+        [],
+        [{ open: "18:00", close: "02:00" }],
+        [{ open: "18:00", close: "00:00" }],
+        [{ open: "20:00", close: "01:00" }],
+      ],
+      exceptions: [
+        { date: "2026-12-31", closed: false, slots: [{ open: "20:00", close: "03:00" }] },
+      ],
+    };
+    const ld = restaurantJsonLd({ info, hours: night, siteUrl: "https://x.nl" }) as Record<
+      string,
+      any
+    >;
+    const specs = ld.openingHoursSpecification as Record<string, string>[];
+    // vrijdag 18:00 -> 23:59 en zaterdag 00:00 -> 02:00
+    expect(specs).toContainEqual(
+      expect.objectContaining({ dayOfWeek: "Friday", opens: "18:00", closes: "23:59" }),
+    );
+    expect(specs).toContainEqual(
+      expect.objectContaining({ dayOfWeek: "Saturday", opens: "00:00", closes: "02:00" }),
+    );
+    // zaterdag tot 00:00 = middernacht, geen nachtdeel op zondag
+    expect(specs).toContainEqual(
+      expect.objectContaining({ dayOfWeek: "Saturday", opens: "18:00", closes: "23:59" }),
+    );
+    // zondag 20:00 -> 01:00 loopt door naar maandag
+    expect(specs).toContainEqual(
+      expect.objectContaining({ dayOfWeek: "Monday", opens: "00:00", closes: "01:00" }),
+    );
+    // oudjaarsavond: nachtdeel op 1 januari
+    expect(specs).toContainEqual(
+      expect.objectContaining({ validFrom: "2026-12-31", opens: "20:00", closes: "23:59" }),
+    );
+    expect(specs).toContainEqual(
+      expect.objectContaining({
+        validFrom: "2027-01-01",
+        validThrough: "2027-01-01",
+        opens: "00:00",
+        closes: "03:00",
+      }),
+    );
+    // geen enkele specificatie sluit vroeger dan hij opent
+    expect(
+      specs.every((s) => s.closes > s.opens || (s.opens === "00:00" && s.closes === "00:00")),
+    ).toBe(true);
+  });
+});

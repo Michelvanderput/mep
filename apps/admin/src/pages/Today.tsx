@@ -377,7 +377,7 @@ function OverrideSheet({
   function submit(e: FormEvent) {
     e.preventDefault();
     if (mode === "closed") return send({ mode, reason }, "Vandaag staat op gesloten");
-    if (close <= open) return toast("Sluiten moet na openen liggen", true);
+    if (close === open) return toast("Openen en sluiten kunnen niet op hetzelfde moment", true);
     return send({ mode, slots: [{ open, close }], reason }, "Vandaag aangepast");
   }
 

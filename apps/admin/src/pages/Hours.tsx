@@ -3,6 +3,7 @@ import {
   type HoursException,
   type Slot,
   upcomingHolidays,
+  validateDaySlots,
   type WeekSchedule,
 } from "@mep/schemas";
 import { type FormEvent, useEffect, useMemo, useState } from "react";
@@ -91,11 +92,10 @@ export function Hours() {
       (schedule[i] ?? []).map((x, idx) => (idx === s ? { ...x, ...patch } : x)),
     );
 
-  const invalid = schedule.findIndex(
-    (d) =>
-      d.some((s) => s.close <= s.open || !s.open || !s.close) ||
-      d.some((s, i) => i > 0 && s.open < (d[i - 1] as Slot).close),
+  const dayProblems = schedule.map((d) =>
+    d.some((s) => !s.open || !s.close) ? "Vul alle tijden in" : validateDaySlots(d),
   );
+  const invalid = dayProblems.findIndex((p) => p !== null);
 
   async function save() {
     if (invalid >= 0) return toast(`Controleer de tijden van ${DAYS_LONG[invalid]}`, true);
@@ -224,10 +224,12 @@ export function Hours() {
               </div>
             </div>
           ))}
+          <p className="hint">
+            Sluit je na middernacht? Vul gewoon het tijdstip in, bijvoorbeeld 18:00 tot 01:00.
+          </p>
           {invalid >= 0 && (
             <div className="err" role="alert">
-              Controleer {DAYS_LONG[invalid]}: sluiten moet na openen liggen en tijdvakken mogen
-              niet overlappen.
+              Controleer {DAYS_LONG[invalid]}: {dayProblems[invalid]}.
             </div>
           )}
         </section>
@@ -342,7 +344,8 @@ function ExceptionSheet({
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!closed && close <= open) return toast("Sluiten moet na openen liggen", true);
+    if (!closed && close === open)
+      return toast("Openen en sluiten kunnen niet op hetzelfde moment", true);
     setBusy(true);
     try {
       await api(`/t/${slug}/hours/exceptions/day`, {

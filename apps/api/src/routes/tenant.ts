@@ -22,6 +22,7 @@ import {
   announcementInputSchema,
   computeOpenStatus,
   createPageSchema,
+  daySlotsSchema,
   emailSchema,
   eventInputSchema,
   exceptionInputSchema,
@@ -224,13 +225,7 @@ export function tenantRoutes(
         .delete(openingExceptions)
         .where(and(eq(openingExceptions.tenantId, tenant.id), eq(openingExceptions.date, date)));
     } else {
-      const slots =
-        body.mode === "hours"
-          ? z
-              .array(slotSchema)
-              .max(3)
-              .parse(body.slots ?? [])
-          : [];
+      const slots = body.mode === "hours" ? daySlotsSchema.parse(body.slots ?? []) : [];
       const values = {
         tenantId: tenant.id,
         date,
