@@ -180,10 +180,16 @@ export function ItemEditor() {
                 value={sectionId}
                 onChange={(e) => setSectionId(e.target.value)}
               >
-                {data.sections.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.menuName} · {s.name}
-                  </option>
+                {[...new Set(data.sections.map((s) => s.menuName))].map((menuName) => (
+                  <optgroup key={menuName} label={menuName}>
+                    {data.sections
+                      .filter((s) => s.menuName === menuName)
+                      .map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                  </optgroup>
                 ))}
               </select>
             </div>

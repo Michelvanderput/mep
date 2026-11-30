@@ -56,7 +56,12 @@ export function EventsList() {
             {e.repeat === "weekly" ? `Elke ${dateNl(e.date, { weekday: "long" })}` : dateNl(e.date)}{" "}
             · {e.startTime}
             {e.endTime ? `–${e.endTime}` : ""}
-            {e.priceCents !== null ? ` · ${formatPrice(e.priceCents)}` : ""}
+            {e.priceCents !== null && (
+              <>
+                {" · "}
+                <span style={{ whiteSpace: "nowrap" }}>{formatPrice(e.priceCents)}</span>
+              </>
+            )}
           </div>
           {!e.past && e.repeat === "weekly" && e.nextDate && (
             <div className="s">

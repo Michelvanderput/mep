@@ -14,7 +14,7 @@ Aanwezig:
 - `apps/admin` — mobiele beheer-app (React + Vite) met Vandaag, Kaart, Gerecht bewerken, Openingstijden, Inbox en Meer
 - Tenant-API (`/t/:slug/...`) met rechten per rol (eigenaar, manager, keuken, medewerker) en een publiek formulier-endpoint (`POST /public/:slug/forms`)
 
-Pagina's: vaste pagina's (Home, Over ons, Contact) met vaste velden plus eigen tekstpagina's; platte tekst, een lege regel is een nieuwe alinea.
+Eigen pagina's zonder tekst zijn nog "concept" en staan niet in de publieke API. Pagina's: vaste pagina's (Home, Over ons, Contact) met vaste velden plus eigen tekstpagina's; platte tekst, een lege regel is een nieuwe alinea.
 
 Evenementen zijn eenmalig of wekelijks (bv. "elke dinsdag pubquiz", met optionele einddatum); aanmelden en tickets lopen via een ticketlink of het contactformulier.
 
@@ -56,7 +56,7 @@ pnpm mep:new-tenant --name "Bistro De Haven" --owner sanne@example.nl
 
 ## Klantwebsites koppelen (`@mep/sdk`)
 
-Een klantsite haalt zijn gegevens uit de publieke, alleen-lezen API (`/api/public/<slug>/info|hours|menus|announcements|specials|pages|events`, met `?lang=en` voor vertalingen; 60 s CDN-cache, browsers controleren altijd)
+Een klantsite haalt zijn gegevens uit de publieke, alleen-lezen API (`/api/public/<slug>/info|hours|menus|announcements|specials|pages|events`, met `?lang=en` voor vertalingen; de CDN bewaart antwoorden 30 s en mag ze daarna nog 30 s verouderd tonen, browsers controleren altijd, dus een wijziging staat binnen ongeveer een minuut op je site)
 via `@mep/sdk`:
 
 ```ts

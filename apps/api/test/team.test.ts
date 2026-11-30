@@ -9,6 +9,7 @@ import {
 } from "@mep/db";
 import { createTestDb } from "@mep/db/testing";
 import { eq } from "drizzle-orm";
+import { Hono } from "hono";
 import { beforeEach, describe, expect, test } from "vitest";
 import { createApp } from "../src/app";
 import { runCleanup } from "../src/cleanup";
@@ -256,6 +257,23 @@ describe("beveiliging en opruimen", () => {
 });
 
 describe("caching en herhalingen", () => {
+  test("no-store werkt ook als de app onder /api hangt (zoals op Vercel), ook bij 401", async () => {
+    const root = new Hono().basePath("/api");
+    root.route("/", app);
+    for (const path of [
+      "/api/me",
+      "/api/t/haven/today",
+      "/api/admin/tenants",
+      "/api/auth/logout",
+    ]) {
+      const res = await root.request(path, { method: path.includes("logout") ? "POST" : "GET" });
+      expect(res.headers.get("cache-control"), path).toBe("no-store");
+    }
+    expect((await root.request("/api/public/haven/info")).headers.get("cache-control")).toContain(
+      "max-age=0",
+    );
+  });
+
   test("beheerdata is no-store, publiek is kort gecachet en foto-redirect lang", async () => {
     const owner = await member("sanne@example.nl", "owner");
     for (const path of ["/me", "/t/haven/today", "/t/haven/locales"]) {
@@ -267,7 +285,7 @@ describe("caching en herhalingen", () => {
     ).toEqual(["nl"]);
     const pub = await send("GET", "/public/haven/info");
     expect(pub.headers.get("cache-control")).toContain("max-age=0");
-    expect(pub.headers.get("vercel-cdn-cache-control")).toContain("s-maxage=60");
+    expect(pub.headers.get("vercel-cdn-cache-control")).toContain("s-maxage=30");
   });
 
   test("elke herhaling van een evenement heeft een eigen occurrenceId", async () => {

@@ -173,8 +173,16 @@ export function Today() {
                     <div className="grow">
                       <div className="t">{x.name}</div>
                       <div className="s">
-                        Dagspecial{x.priceCents !== null ? ` · ${formatPrice(x.priceCents)}` : ""} ·
-                        t/m {dateShort(x.endsOn)}
+                        Dagspecial
+                        {x.priceCents !== null && (
+                          <>
+                            {" · "}
+                            <span style={{ whiteSpace: "nowrap" }}>
+                              {formatPrice(x.priceCents)}
+                            </span>
+                          </>
+                        )}{" "}
+                        · t/m {dateShort(x.endsOn)}
                       </div>
                     </div>
                     {can("menu") && (

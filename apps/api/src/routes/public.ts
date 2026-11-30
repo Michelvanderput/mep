@@ -52,7 +52,7 @@ export function publicRoutes(db: Database) {
       if (c.req.method === "GET" && c.res.ok) {
         // De CDN mag 60 s cachen (en daarna kort verouderd serveren); bezoekersbrowsers controleren altijd,
         // anders blijft een weggehaalde melding nog minuten zichtbaar.
-        c.header("vercel-cdn-cache-control", "s-maxage=60, stale-while-revalidate=60");
+        c.header("vercel-cdn-cache-control", "s-maxage=30, stale-while-revalidate=30");
         c.header("cache-control", "public, max-age=0, must-revalidate");
       }
     }),
@@ -174,8 +174,9 @@ export function publicRoutes(db: Database) {
           custom: false,
           filled: filled(rows.find((p) => p.key === key)?.content ?? {}),
         })),
+        // Eigen pagina's zonder tekst zijn nog "concept": niet tonen.
         ...rows
-          .filter((p) => p.isCustom)
+          .filter((p) => p.isCustom && filled(p.content))
           .map((p) => ({
             key: p.key,
             title: t_("page", p.key, "title", p.title),
@@ -197,7 +198,8 @@ export function publicRoutes(db: Database) {
       .from(pages)
       .where(and(eq(pages.tenantId, t.id), eq(pages.key, key)))
       .limit(1);
-    if (!row && !fixedKeys.includes(key)) return c.json({ error: "Pagina niet gevonden" }, 404);
+    const isEmpty = !row || !Object.values(row.content).some((v) => v.trim() !== "");
+    if (!fixedKeys.includes(key) && isEmpty) return c.json({ error: "Pagina niet gevonden" }, 404);
     const template = templateFor(key);
     const content: Record<string, unknown> = {};
     for (const f of template.fields) {

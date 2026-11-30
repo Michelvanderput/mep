@@ -116,3 +116,24 @@ describe("meldingen en specials", () => {
     expect(s.specials.map((x: { name: string }) => x.name)).toEqual(["Dagsoep"]);
   });
 });
+
+describe("eigen pagina's als concept", () => {
+  test("lege eigen pagina is niet publiek; met tekst wel", async () => {
+    const { pages } = await import("@mep/db");
+    await db
+      .insert(pages)
+      .values({ tenantId, key: "zaalverhuur", isCustom: true, title: "Zaalverhuur", content: {} });
+    const keys = async () =>
+      (await (await app.request("/public/haven/pages")).json()).pages.map(
+        (p: { key: string }) => p.key,
+      );
+    expect(await keys()).toEqual(["home", "about", "contact"]);
+    expect((await app.request("/public/haven/pages/zaalverhuur")).status).toBe(404);
+
+    await db.update(pages).set({ content: { body: "Onze bovenzaal." } });
+    expect(await keys()).toContain("zaalverhuur");
+    expect((await app.request("/public/haven/pages/zaalverhuur")).status).toBe(200);
+    // vaste pagina's blijven altijd bereikbaar, ook leeg
+    expect((await app.request("/public/haven/pages/home")).status).toBe(200);
+  });
+});

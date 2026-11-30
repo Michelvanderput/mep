@@ -39,16 +39,12 @@ export function createApp({ db, mailer, config, storage }: Deps) {
   app.use(secureHeaders({ crossOriginResourcePolicy: "cross-origin" }));
 
   // Beheerdata is persoonlijk en altijd actueel: nooit in een browser- of CDN-cache bewaren.
-  app.use(
-    "*",
-    createMiddleware<Env>(async (c, next) => {
-      await next();
-      const p = c.req.path;
-      if (p.startsWith("/t/") || p === "/me" || p.startsWith("/admin/") || p.startsWith("/auth/")) {
-        c.header("cache-control", "no-store");
-      }
-    }),
-  );
+  // Let op: padpatronen (geen c.req.path), want op Vercel hangt de app onder /api.
+  const noStore = createMiddleware<Env>(async (c, next) => {
+    await next();
+    c.header("cache-control", "no-store");
+  });
+  for (const pattern of ["/t/*", "/me", "/admin/*", "/auth/*"]) app.use(pattern, noStore);
 
   app.use(
     createMiddleware<Env>(async (c, next) => {
