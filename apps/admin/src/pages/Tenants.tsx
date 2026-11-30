@@ -33,6 +33,7 @@ export function Tenants() {
     [me.data?.user.isSuperadmin],
   );
   const [creating, setCreating] = useState(false);
+  const [linkFor, setLinkFor] = useState<{ slug: string; name: string } | null>(null);
 
   if (me.loading || (me.data?.user.isSuperadmin && all.loading)) return <Spinner />;
   if (me.error?.status === 401) return <Navigate to="/login" replace />;
@@ -71,22 +72,37 @@ export function Tenants() {
           </div>
         )}
         {rows.map((t) => (
-          <Link
-            key={t.slug}
-            to={`/t/${t.slug}`}
-            className="card"
-            style={{ textDecoration: "none", color: "inherit" }}
-          >
+          <div key={t.slug} className="card">
             <div className="row">
-              <div className="grow">
+              <Link
+                to={`/t/${t.slug}`}
+                className="grow"
+                style={{ textDecoration: "none", color: "inherit" }}
+              >
                 <div className="t">{t.name}</div>
                 <div className="s">
                   {t.sub} · {t.slug}
                 </div>
-              </div>
-              <span aria-hidden>›</span>
+              </Link>
+              {isSuper && (
+                <button
+                  type="button"
+                  className="btn sm"
+                  aria-label={`Inloglink voor de eigenaar van ${t.name}`}
+                  onClick={() => setLinkFor({ slug: t.slug, name: t.name })}
+                >
+                  Inloglink
+                </button>
+              )}
+              <Link
+                to={`/t/${t.slug}`}
+                aria-label={`Open ${t.name}`}
+                style={{ textDecoration: "none" }}
+              >
+                ›
+              </Link>
             </div>
-          </Link>
+          </div>
         ))}
       </main>
       {isSuper && (
@@ -102,17 +118,26 @@ export function Tenants() {
       {creating && (
         <NewTenant
           onClose={() => setCreating(false)}
-          onCreated={() => {
+          onCreated={(created) => {
             setCreating(false);
             all.reload();
+            // Er is nog geen mailprovider nodig: toon meteen de link om aan de eigenaar door te sturen.
+            setLinkFor(created);
           }}
         />
       )}
+      {linkFor && <OwnerLinkSheet tenant={linkFor} onClose={() => setLinkFor(null)} />}
     </div>
   );
 }
 
-function NewTenant({ onClose, onCreated }: { onClose: () => void; onCreated: () => void }) {
+function NewTenant({
+  onClose,
+  onCreated,
+}: {
+  onClose: () => void;
+  onCreated: (t: { slug: string; name: string }) => void;
+}) {
   const toast = useToast();
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -129,7 +154,7 @@ function NewTenant({ onClose, onCreated }: { onClose: () => void; onCreated: () 
     try {
       await api("/admin/tenants", { method: "POST", body: { name, slug, type, ownerEmail } });
       toast(`${name} is aangemaakt, de eigenaar krijgt een mail`);
-      onCreated();
+      onCreated({ slug, name });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Aanmaken mislukt");
     } finally {
@@ -205,6 +230,96 @@ function NewTenant({ onClose, onCreated }: { onClose: () => void; onCreated: () 
           {busy ? "Aanmaken…" : "Zaak aanmaken"}
         </button>
       </form>
+    </Sheet>
+  );
+}
+
+/** Toont een inloglink voor de eigenaar (24 uur, eenmalig) die je zelf doorstuurt, bv. via WhatsApp of mail. */
+function OwnerLinkSheet({
+  tenant,
+  onClose,
+}: {
+  tenant: { slug: string; name: string };
+  onClose: () => void;
+}) {
+  const toast = useToast();
+  const [email, setEmail] = useState<string | undefined>(undefined);
+  const { data, error, loading } = useLoad(
+    () =>
+      api<{ url: string; email: string; owners: string[]; expiresAt: string }>(
+        `/admin/tenants/${tenant.slug}/owner-link${email ? `?email=${encodeURIComponent(email)}` : ""}`,
+        { method: "POST", body: {} },
+      ),
+    [tenant.slug, email],
+  );
+
+  const message = data
+    ? `Welkom bij Mis en place! Log hier in voor ${tenant.name}: ${data.url} (de link is 24 uur geldig en werkt één keer)`
+    : "";
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(data?.url ?? "");
+      toast("Link gekopieerd");
+    } catch {
+      document.getElementById("owner-link")?.focus();
+      toast("Kopiëren lukte niet: selecteer de link en kopieer hem zelf", true);
+    }
+  }
+
+  return (
+    <Sheet title={`Inloglink voor ${tenant.name}`} onClose={onClose}>
+      {loading && <Spinner />}
+      {error && (
+        <div className="err" role="alert">
+          {error.message}
+        </div>
+      )}
+      {data && (
+        <div className="stack">
+          <p className="s">
+            Voor <b>{data.email}</b>. De link is 24 uur geldig en werkt één keer. Stuur hem alleen
+            naar de eigenaar zelf: wie de link heeft, kan inloggen als die persoon.
+          </p>
+          {data.owners.length > 1 && (
+            <div className="chips" role="group" aria-label="Eigenaar">
+              {data.owners.map((o) => (
+                <button
+                  key={o}
+                  type="button"
+                  className="chip"
+                  aria-pressed={o === data.email}
+                  onClick={() => setEmail(o)}
+                >
+                  {o}
+                </button>
+              ))}
+            </div>
+          )}
+          <input
+            id="owner-link"
+            className="input"
+            readOnly
+            value={data.url}
+            aria-label="Inloglink"
+            onFocus={(e) => e.currentTarget.select()}
+          />
+          <button type="button" className="btn primary block" onClick={copy}>
+            Link kopiëren
+          </button>
+          <a
+            className="btn block"
+            href={`https://wa.me/?text=${encodeURIComponent(message)}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Delen via WhatsApp
+          </a>
+          <span className="hint">
+            Een nieuwe link maken maakt de vorige niet ongeldig; ze verlopen beide vanzelf.
+          </span>
+        </div>
+      )}
     </Sheet>
   );
 }

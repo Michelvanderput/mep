@@ -1,4 +1,12 @@
-import { type Database, mediaAssets, memberships, submissions, tenants } from "@mep/db";
+import {
+  auditLog,
+  type Database,
+  mediaAssets,
+  memberships,
+  submissions,
+  tenants,
+  users as usersTable,
+} from "@mep/db";
 import {
   createTenantSchema,
   MEDIA_WIDTHS,
@@ -12,7 +20,14 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { cors } from "hono/cors";
 import { createMiddleware } from "hono/factory";
 import { secureHeaders } from "hono/secure-headers";
-import { destroySession, findSessionUser, requestLogin, verifyLogin } from "./auth";
+import {
+  createLoginToken,
+  destroySession,
+  findSessionUser,
+  loginUrl,
+  requestLogin,
+  verifyLogin,
+} from "./auth";
 import { runCleanup } from "./cleanup";
 import type { Config } from "./config";
 import type { Mailer } from "./mailer";
@@ -114,6 +129,43 @@ export function createApp({ db, mailer, config, storage }: Deps) {
   });
 
   // --- Superadmin ---
+  /**
+   * Inloglink voor de eigenaar van een zaak, om zelf door te sturen (WhatsApp, mail) zolang er geen
+   * mailprovider is. Alleen voor de superadmin: 24 uur geldig en eenmalig te gebruiken. Bewust geen
+   * route voor eigenaren, anders kan iemand die ook in een andere zaak zit daarmee inloggen als die persoon.
+   */
+  const OWNER_LINK_TTL_MS = 24 * 60 * 60 * 1000;
+  app.post("/admin/tenants/:slug/owner-link", requireSuperadmin, async (c) => {
+    const [tenant] = await db
+      .select()
+      .from(tenants)
+      .where(eq(tenants.slug, c.req.param("slug")))
+      .limit(1);
+    if (!tenant) return c.json({ error: "Zaak niet gevonden" }, 404);
+    const owners = await db
+      .select({ id: usersTable.id, email: usersTable.email })
+      .from(memberships)
+      .innerJoin(usersTable, eq(usersTable.id, memberships.userId))
+      .where(and(eq(memberships.tenantId, tenant.id), eq(memberships.role, "owner")));
+    const wanted = c.req.query("email")?.toLowerCase();
+    const owner = wanted ? owners.find((o) => o.email === wanted) : owners[0];
+    if (!owner) return c.json({ error: "Deze zaak heeft geen eigenaar" }, 404);
+    const token = await createLoginToken(db, owner.id, OWNER_LINK_TTL_MS);
+    await db.insert(auditLog).values({
+      tenantId: tenant.id,
+      userId: (c.get("user") as User).id,
+      action: "owner-link.create",
+      entity: "user",
+      entityId: owner.id,
+    });
+    return c.json({
+      url: loginUrl(config, token),
+      email: owner.email,
+      owners: owners.map((o) => o.email),
+      expiresAt: new Date(Date.now() + OWNER_LINK_TTL_MS).toISOString(),
+    });
+  });
+
   app.get("/admin/tenants", requireSuperadmin, async (c) => {
     const rows = await db.select().from(tenants).orderBy(desc(tenants.createdAt));
     return c.json({ tenants: rows });

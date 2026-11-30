@@ -304,3 +304,65 @@ describe("caching en herhalingen", () => {
     expect(new Set(events.map((e: { occurrenceId: string }) => e.occurrenceId)).size).toBe(3);
   });
 });
+
+describe("inloglink voor de eigenaar (superadmin)", () => {
+  async function superadmin() {
+    await db.insert(users).values({ email: "dev@mep.nl", isSuperadmin: true });
+    return login("dev@mep.nl");
+  }
+
+  test("superadmin krijgt een 24 uur geldige, eenmalige link waarmee de eigenaar inlogt", async () => {
+    const owner = await member("sanne@example.nl", "owner");
+    void owner;
+    const admin = await superadmin();
+    const res = await send("POST", "/admin/tenants/haven/owner-link", undefined, admin);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.email).toBe("sanne@example.nl");
+    expect(body.url).toMatch(/\/login\/verify\?token=[\w-]{20,}/);
+    const hours = (new Date(body.expiresAt).getTime() - Date.now()) / 3_600_000;
+    expect(hours).toBeGreaterThan(23.9);
+    expect(hours).toBeLessThanOrEqual(24);
+
+    const token = /token=([\w-]+)/.exec(body.url)?.[1];
+    const first = await send("POST", "/auth/verify", { token });
+    expect(first.status).toBe(200);
+    const cookie = (first.headers.get("set-cookie") ?? "").split(";")[0] as string;
+    const me = await (await send("GET", "/me", undefined, cookie)).json();
+    expect(me.user.email).toBe("sanne@example.nl");
+    expect((await send("POST", "/auth/verify", { token })).status).toBe(400); // eenmalig
+  });
+
+  test("een eigenaar of gewone gebruiker mag dit niet, onbekende zaak is 404", async () => {
+    const owner = await member("sanne@example.nl", "owner");
+    expect((await send("POST", "/admin/tenants/haven/owner-link", undefined, owner)).status).toBe(
+      403,
+    );
+    expect((await send("POST", "/admin/tenants/haven/owner-link")).status).toBe(401);
+    const admin = await superadmin();
+    expect(
+      (await send("POST", "/admin/tenants/bestaat-niet/owner-link", undefined, admin)).status,
+    ).toBe(404);
+  });
+
+  test("kiezen welke eigenaar, en een zaak zonder eigenaar", async () => {
+    await member("sanne@example.nl", "owner");
+    await member("mo@example.nl", "owner");
+    const admin = await superadmin();
+    const pick = await (
+      await send("POST", "/admin/tenants/haven/owner-link?email=mo@example.nl", undefined, admin)
+    ).json();
+    expect(pick.email).toBe("mo@example.nl");
+    expect(pick.owners).toEqual(["sanne@example.nl", "mo@example.nl"]);
+    expect(
+      (
+        await send(
+          "POST",
+          "/admin/tenants/haven/owner-link?email=nobody@example.nl",
+          undefined,
+          admin,
+        )
+      ).status,
+    ).toBe(404);
+  });
+});

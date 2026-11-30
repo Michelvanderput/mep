@@ -32,6 +32,20 @@ export async function requestLogin(db: Database, mailer: Mailer, config: Config,
   await sendLoginLink(db, mailer, config, user.id, user.email, "Je inloglink voor Mis en place");
 }
 
+/** Maakt een eenmalig inlogtoken (alleen de hash wordt bewaard) en geeft het token terug. */
+export async function createLoginToken(db: Database, userId: string, ttlMs: number) {
+  const token = newToken();
+  await db.insert(loginTokens).values({
+    userId,
+    tokenHash: hashToken(token),
+    expiresAt: new Date(Date.now() + ttlMs),
+  });
+  return token;
+}
+
+export const loginUrl = (config: Config, token: string) =>
+  `${config.adminUrl}/login/verify?token=${token}`;
+
 export async function sendLoginLink(
   db: Database,
   mailer: Mailer,
@@ -40,17 +54,12 @@ export async function sendLoginLink(
   email: string,
   subject: string,
 ) {
-  const token = newToken();
-  await db.insert(loginTokens).values({
-    userId,
-    tokenHash: hashToken(token),
-    expiresAt: new Date(Date.now() + config.loginTokenTtlMs),
-  });
+  const token = await createLoginToken(db, userId, config.loginTokenTtlMs);
   const minutes = Math.round(config.loginTokenTtlMs / 60000);
   await mailer.send({
     to: email,
     subject,
-    text: `Klik om in te loggen:\n${config.adminUrl}/login/verify?token=${token}\n\nDeze link is ${minutes} minuten geldig en werkt één keer.`,
+    text: `Klik om in te loggen:\n${loginUrl(config, token)}\n\nDeze link is ${minutes} minuten geldig en werkt één keer.`,
   });
 }
 
