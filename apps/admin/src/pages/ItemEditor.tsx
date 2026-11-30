@@ -3,7 +3,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, useLoad } from "../api";
 import { PhotoPicker } from "../components/PhotoPicker";
-import { ErrorBox, Spinner, useToast } from "../components/ui";
+import { ErrorBox, FormError, Spinner, useToast } from "../components/ui";
 import { photoUrl } from "../photos";
 import type { MenuItemRow } from "./Menu";
 import { useTenant } from "./TenantShell";
@@ -234,11 +234,7 @@ export function ItemEditor() {
               ))}
             </div>
           </fieldset>
-          {problem && (
-            <div className="err" role="alert">
-              {problem}
-            </div>
-          )}
+          {problem && <FormError message={problem} />}
           {!isNew && (
             <div className="stack" style={{ marginTop: 8 }}>
               {confirmDelete ? (

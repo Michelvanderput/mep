@@ -1,4 +1,12 @@
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 export function Spinner() {
   return (
@@ -186,3 +194,16 @@ export const dateShort = (iso: string) =>
     month: "short",
     timeZone: "UTC",
   });
+
+/** Foutmelding bij een formulier: scrolt zichzelf in beeld, zodat je hem niet mist bij een lang formulier. */
+export function FormError({ message }: { message: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    ref.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [message]);
+  return (
+    <div ref={ref} className="err" role="alert" style={{ scrollMarginBottom: 120 }}>
+      {message}
+    </div>
+  );
+}

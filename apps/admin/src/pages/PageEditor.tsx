@@ -3,7 +3,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, useLoad } from "../api";
 import { PhotoPicker } from "../components/PhotoPicker";
-import { ErrorBox, Spinner, useToast } from "../components/ui";
+import { ErrorBox, FormError, Spinner, useToast } from "../components/ui";
 import { photoUrl } from "../photos";
 import { useTenant } from "./TenantShell";
 
@@ -171,11 +171,7 @@ export function PageEditor() {
             </div>
           )}
           {template.fields.map(field)}
-          {problem && (
-            <div className="err" role="alert">
-              {problem}
-            </div>
-          )}
+          {problem && <FormError message={problem} />}
           {data.custom &&
             (confirmDelete ? (
               <div className="card">
