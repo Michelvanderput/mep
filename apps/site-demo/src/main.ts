@@ -23,6 +23,7 @@ let mep = createClient({
 // Koppen en vaste teksten van je eigen site vertaal je zelf; de SDK doet status, dagen, allergenen en datums.
 const UI: Record<string, Record<string, string>> = {
   nl: {
+    closed: "gesloten",
     hours: "Openingstijden",
     special: "Vandaag speciaal",
     agenda: "Agenda",
@@ -43,6 +44,7 @@ const UI: Record<string, Record<string, string>> = {
     access: "Toegankelijkheid",
   },
   en: {
+    closed: "closed",
     hours: "Opening hours",
     special: "Today's special",
     agenda: "What's on",
@@ -62,6 +64,7 @@ const UI: Record<string, Record<string, string>> = {
     access: "Accessibility",
   },
   de: {
+    closed: "geschlossen",
     hours: "Öffnungszeiten",
     special: "Heute besonders",
     agenda: "Veranstaltungen",
@@ -82,6 +85,7 @@ const UI: Record<string, Record<string, string>> = {
     access: "Barrierefreiheit",
   },
   fr: {
+    closed: "fermé",
     hours: "Horaires",
     special: "Suggestion du jour",
     agenda: "Agenda",
@@ -112,14 +116,19 @@ async function init(langArg?: string) {
   mep = createClient({ ...MEP, lang });
   for (const el of document.querySelectorAll<HTMLElement>("[data-t]"))
     el.textContent = t(el.dataset.t ?? "");
-  const [info, hours, menus, announcements, specials, agenda] = await Promise.all([
-    mep.info(),
-    mep.hours(),
-    mep.menus(),
-    mep.announcements(),
-    mep.specials(),
-    mep.events(6),
-  ]);
+  // Alles in één keer ophalen: sneller dan twee rondes na elkaar.
+  const [info, hours, menus, announcements, specials, agenda, home, about, contactPage] =
+    await Promise.all([
+      mep.info(),
+      mep.hours(),
+      mep.menus(),
+      mep.announcements(),
+      mep.specials(),
+      mep.events(6),
+      mep.page("home"),
+      mep.page("about"),
+      mep.page("contact"),
+    ]);
   const langs = $("langs");
   langs.hidden = info.locales.length < 2;
   langs.innerHTML = info.locales
@@ -146,17 +155,12 @@ async function init(langArg?: string) {
     .slice(0, 3)
     .map(
       (e) =>
-        `${e.date.split("-").reverse().join("-")}: ${e.closed ? "gesloten" : e.slots.map((s) => `${s.open}–${s.close}`).join(" en ")}${e.reason ? ` (${esc(e.reason)})` : ""}`,
+        `${mep.formatDate(e.date)}: ${e.closed ? t("closed") : e.slots.map((s) => `${s.open}–${s.close}`).join(" en ")}${e.reason ? ` (${esc(e.reason)})` : ""}`,
     )
     .join("<br>");
 
   renderMenus(menus);
 
-  const [home, about, contactPage] = await Promise.all([
-    mep.page("home"),
-    mep.page("about"),
-    mep.page("contact"),
-  ]);
   const heroText = String(home.content.heroText ?? "");
   $("intro").hidden = !heroText;
   $("hero-text").textContent = heroText;
@@ -284,6 +288,8 @@ $("form").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = new FormData(e.target as HTMLFormElement);
   const status = $("form-status");
+  const sendBtn = (e.target as HTMLFormElement).querySelector("button");
+  if (sendBtn) sendBtn.disabled = true;
   status.textContent = "Versturen…";
   try {
     await mep.submit(
@@ -298,10 +304,15 @@ $("form").addEventListener("submit", async (e) => {
     (e.target as HTMLFormElement).reset();
   } catch (err) {
     status.textContent = err instanceof Error ? err.message : "Versturen mislukt";
+  } finally {
+    if (sendBtn) sendBtn.disabled = false;
   }
 });
 
-init().catch(() => {
-  $("name").textContent = "Even geduld";
-  $("menu-body").textContent = "De gegevens konden niet worden geladen.";
-});
+init()
+  .catch(() => {
+    $("name").textContent = "Even geduld";
+    $("menu-body").textContent = "De gegevens konden niet worden geladen.";
+  })
+  // Pas tonen als alles er is: voorkomt dat de pagina verspringt tijdens het laden.
+  .finally(() => document.body.classList.remove("loading"));

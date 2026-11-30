@@ -1,7 +1,7 @@
 :root {
   --bg: #f7f2ea;
   --ink: #2a2622;
-  --mute: #7a7066;
+  --mute: #5f564d;
   --line: #e2d9cb;
   --accent: #8c3b22;
   --card: #fffaf2;
@@ -244,4 +244,16 @@ a {
 .langs button[aria-pressed="true"] {
   background: var(--ink);
   color: var(--bg);
+}
+
+/* Tijdens het laden alleen de kop tonen; zo springt de pagina niet als de gegevens binnenkomen. */
+.loading main,
+.loading .banner {
+  visibility: hidden;
+}
+.top {
+  min-height: 11rem;
+}
+.items li.gone {
+  opacity: 0.75;
 }

@@ -55,6 +55,7 @@ const home: Page = {
   custom: false,
   content: {
     heroText: "Seizoensgebonden koken.",
+    cuisine: "Frans,  Mediterraan, ",
     photo: { id: "p1", path: "/media/p1/1600.webp" },
   },
 };
@@ -125,6 +126,11 @@ describe("restaurantJsonLd", () => {
       addressCountry: "NL",
     });
     expect(ld.sameAs).toEqual(["https://instagram.com/haven"]); // lege facebook valt weg
+  });
+
+  test("keuken en prijsklasse voor Google", () => {
+    expect(ld.servesCuisine).toEqual(["Frans", "Mediterraan"]);
+    expect(ld.priceRange).toBe("€8,50"); // "Op" (€10,00) is niet beschikbaar en telt niet mee
   });
 
   test("openingstijden per dag en tijdvak, uitzonderingen als periode", () => {

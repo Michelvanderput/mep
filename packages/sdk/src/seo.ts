@@ -62,6 +62,12 @@ export function restaurantJsonLd(input: JsonLdInput): Record<string, unknown> {
   const description = text(home, "heroText");
   if (description) out.description = description;
 
+  const cuisine = text(home, "cuisine")
+    .split(",")
+    .map((c) => c.trim())
+    .filter(Boolean);
+  if (cuisine.length > 0) out.servesCuisine = cuisine;
+
   const photo = home?.content.photo;
   if (photo && typeof photo === "object" && input.photoUrl)
     out.image = input.photoUrl(photo.id, 1600);
@@ -142,6 +148,16 @@ export function restaurantJsonLd(input: JsonLdInput): Record<string, unknown> {
       }))
       .filter((s) => s.hasMenuItem.length > 0),
   );
+  // priceRange: laagste en hoogste prijs van de beschikbare gerechten, bv. "€8,50–€32,50".
+  const prices = menus
+    .flatMap((m) => m.sections.flatMap((s) => s.items))
+    .filter((i) => i.available && i.priceCents > 0)
+    .map((i) => i.priceCents);
+  if (prices.length > 0) {
+    const eur = (cents: number) => `€${(cents / 100).toFixed(2).replace(".", ",")}`;
+    const [lo, hi] = [Math.min(...prices), Math.max(...prices)];
+    out.priceRange = lo === hi ? eur(lo) : `${eur(lo)}–${eur(hi)}`;
+  }
   if (sections.length > 0) {
     out.hasMenu = { "@type": "Menu", name: "Menukaart", hasMenuSection: sections };
   }
