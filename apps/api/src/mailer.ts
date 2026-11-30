@@ -2,6 +2,8 @@ export interface Mail {
   to: string;
   subject: string;
   text: string;
+  /** Antwoorden gaan hierheen (bv. het e-mailadres van de gast bij een melding aan de ondernemer). */
+  replyTo?: string;
 }
 
 export interface Mailer {
@@ -11,7 +13,9 @@ export interface Mailer {
 /** Print mails in de terminal (ontwikkeling). */
 export const consoleMailer: Mailer = {
   async send(mail) {
-    console.log(`\n--- mail naar ${mail.to} ---\n${mail.subject}\n\n${mail.text}\n---\n`);
+    console.log(
+      `\n--- mail naar ${mail.to}${mail.replyTo ? ` (antwoord naar ${mail.replyTo})` : ""} ---\n${mail.subject}\n\n${mail.text}\n---\n`,
+    );
   },
 };
 
@@ -33,7 +37,13 @@ export function resendMailer(apiKey: string, from: string): Mailer {
       const res = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
-        body: JSON.stringify({ from, to: mail.to, subject: mail.subject, text: mail.text }),
+        body: JSON.stringify({
+          from,
+          to: mail.to,
+          subject: mail.subject,
+          text: mail.text,
+          ...(mail.replyTo && { reply_to: mail.replyTo }),
+        }),
       });
       if (!res.ok) throw new Error(`E-mail versturen mislukt (${res.status})`);
     },

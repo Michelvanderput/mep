@@ -9,6 +9,16 @@ export function createRuntime(env: NodeJS.ProcessEnv = process.env) {
   const url = env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL ontbreekt (zie .env.example)");
 
+  if (!env.RESEND_API_KEY && env.NODE_ENV === "production") {
+    console.warn(
+      "WAARSCHUWING: geen RESEND_API_KEY. Er gaan GEEN e-mails uit (inloglinks en meldingen staan alleen in de logs).",
+    );
+  }
+  if (env.RESEND_API_KEY && !env.MAIL_FROM) {
+    console.warn(
+      "WAARSCHUWING: MAIL_FROM ontbreekt; mails gaan uit naam van een voorbeeldadres en worden geweigerd.",
+    );
+  }
   const mailer = env.RESEND_API_KEY
     ? resendMailer(env.RESEND_API_KEY, env.MAIL_FROM ?? "Mis en place <no-reply@example.nl>")
     : consoleMailer;

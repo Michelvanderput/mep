@@ -31,6 +31,7 @@ import {
 import { runCleanup } from "./cleanup";
 import type { Config } from "./config";
 import type { Mailer } from "./mailer";
+import { notifyNewSubmission } from "./notify";
 import { publicRoutes } from "./routes/public";
 import { tenantRoutes } from "./routes/tenant";
 import type { Storage } from "./storage";
@@ -280,6 +281,19 @@ export function createApp({ db, mailer, config, storage }: Deps) {
       message: b.message,
       data: b.data ?? null,
     });
+
+    // Laat de ondernemer het weten. Hoogstens 10 mails per uur per zaak, zodat spam zijn
+    // mailbox niet vult (de berichten staan dan wel gewoon in de inbox).
+    if (perTenant < 10) {
+      await notifyNewSubmission({ db, mailer, config }, tenant, {
+        type: b.type,
+        name: b.name,
+        email: b.email,
+        phone: b.phone ?? null,
+        message: b.message,
+        data: b.data ?? null,
+      });
+    }
     return c.json({ ok: true }, 201);
   });
 
