@@ -93,7 +93,7 @@ export function Inbox() {
         {error && <ErrorBox message={error.message} onRetry={reload} />}
         {data && data.submissions.length === 0 && (
           <div className="empty">
-            <h2>{status === "new" ? "Alles beantwoord" : "Niets te zien"}</h2>
+            <h2>{status === "new" ? "Niets openstaand" : "Niets te zien"}</h2>
             <p>{status === "new" ? "Er zijn geen nieuwe berichten." : "Hier staat nog niets."}</p>
           </div>
         )}
@@ -198,7 +198,7 @@ function Detail({
             className="btn grow"
             onClick={() => onPatch({ status: "in_progress", note }, "Gezet op bezig")}
           >
-            In behandeling
+            Zet op bezig
           </button>
         )}
         {s.status !== "done" && (

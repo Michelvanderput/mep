@@ -105,6 +105,8 @@ export interface ContactPage {
 /** Eén keer dat een evenement plaatsvindt; wekelijkse evenementen zijn al uitgeklapt. */
 export interface EventOccurrence {
   id: string;
+  /** Uniek per keer (evenement + datum). `id` is gelijk voor alle herhalingen van één evenement. */
+  occurrenceId: string;
   date: string;
   startTime: string;
   endTime: string | null;

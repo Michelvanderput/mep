@@ -2,7 +2,7 @@ import { DIETS, formatPrice } from "@mep/schemas";
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, useLoad } from "../api";
-import { ErrorBox, Sheet, Spinner, Switch, useToast } from "../components/ui";
+import { dateShort, ErrorBox, Sheet, Spinner, Switch, useToast } from "../components/ui";
 import { photoUrl } from "../photos";
 import { useTenant } from "./TenantShell";
 
@@ -37,7 +37,23 @@ export function Menu() {
   const toast = useToast();
   const navigate = useNavigate();
   const { data, error, loading, reload } = useLoad(() => api<MenuData>(`/t/${slug}/menus`), [slug]);
-  const [activeId, setActiveId] = useState<string | null>(null);
+  // Onthoud de gekozen kaart, ook na naar een gerecht gaan en terugkomen.
+  const storeKey = `mep-active-menu-${slug}`;
+  const [activeId, setActiveIdState] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem(storeKey);
+    } catch {
+      return null;
+    }
+  });
+  const setActiveId = (id: string) => {
+    setActiveIdState(id);
+    try {
+      sessionStorage.setItem(storeKey, id);
+    } catch {
+      // opslag niet beschikbaar: dan onthoudt hij het niet
+    }
+  };
   const [q, setQ] = useState("");
   const [sorting, setSorting] = useState(false);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
@@ -272,7 +288,7 @@ export function Menu() {
                               {item.unavailable && (
                                 <span className="pill warn" style={{ marginLeft: 6 }}>
                                   {item.soldOutUntil
-                                    ? `Op tot ${item.soldOutUntil.slice(8)}-${item.soldOutUntil.slice(5, 7)}`
+                                    ? `Weer beschikbaar ${dateShort(item.soldOutUntil)}`
                                     : "Op"}
                                 </span>
                               )}

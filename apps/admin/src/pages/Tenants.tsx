@@ -34,7 +34,7 @@ export function Tenants() {
   );
   const [creating, setCreating] = useState(false);
 
-  if (me.loading) return <Spinner />;
+  if (me.loading || (me.data?.user.isSuperadmin && all.loading)) return <Spinner />;
   if (me.error?.status === 401) return <Navigate to="/login" replace />;
   if (me.error || !me.data)
     return <ErrorBox message={me.error?.message ?? "Onbekende fout"} onRetry={me.reload} />;

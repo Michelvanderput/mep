@@ -122,7 +122,14 @@ export function Hours() {
       <header className="topbar">
         <h1>Openingstijden</h1>
       </header>
-      <main className="content">
+      <main
+        className="content"
+        style={
+          dirty
+            ? { paddingBottom: "calc(var(--tabbar) + 170px + env(safe-area-inset-bottom, 0px))" }
+            : undefined
+        }
+      >
         {preview && (
           <section className="card hero" aria-label="Zo ziet de site het nu">
             <div className="t">Zo ziet de site het nu</div>

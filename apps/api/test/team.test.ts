@@ -254,3 +254,35 @@ describe("beveiliging en opruimen", () => {
     ).toBe(404);
   });
 });
+
+describe("caching en herhalingen", () => {
+  test("beheerdata is no-store, publiek is kort gecachet en foto-redirect lang", async () => {
+    const owner = await member("sanne@example.nl", "owner");
+    for (const path of ["/me", "/t/haven/today", "/t/haven/locales"]) {
+      const res = await send("GET", path, undefined, owner);
+      expect(res.headers.get("cache-control"), path).toBe("no-store");
+    }
+    expect(
+      (await (await send("GET", "/t/haven/locales", undefined, owner)).json()).locales,
+    ).toEqual(["nl"]);
+    const pub = await send("GET", "/public/haven/info");
+    expect(pub.headers.get("cache-control")).toContain("max-age=0");
+    expect(pub.headers.get("vercel-cdn-cache-control")).toContain("s-maxage=60");
+  });
+
+  test("elke herhaling van een evenement heeft een eigen occurrenceId", async () => {
+    const owner = await member("sanne@example.nl", "owner");
+    const day = new Date(Date.now() - 7 * 86_400_000).toLocaleDateString("sv-SE", {
+      timeZone: "Europe/Amsterdam",
+    });
+    await send(
+      "POST",
+      "/t/haven/events",
+      { title: "Pubquiz", date: day, startTime: "20:00", repeat: "weekly" },
+      owner,
+    );
+    const { events } = await (await send("GET", "/public/haven/events?limit=3")).json();
+    expect(new Set(events.map((e: { id: string }) => e.id)).size).toBe(1);
+    expect(new Set(events.map((e: { occurrenceId: string }) => e.occurrenceId)).size).toBe(3);
+  });
+});

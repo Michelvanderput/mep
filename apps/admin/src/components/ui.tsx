@@ -178,3 +178,11 @@ export const icons = {
     </svg>
   ),
 };
+
+/** "1 dec." (korte datum voor lijsten). */
+export const dateShort = (iso: string) =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString("nl-NL", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });

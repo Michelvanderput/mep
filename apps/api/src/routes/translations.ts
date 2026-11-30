@@ -22,6 +22,9 @@ export function registerTranslationRoutes(
     return c.json({ ok: true, locales });
   });
 
+  // Actuele talen voor het beheerscherm (de publieke info-route mag kort gecachet zijn).
+  r.get("/locales", need("pages"), (c) => c.json({ locales: c.get("tenant").locales }));
+
   r.get("/translations", need("pages"), async (c) => {
     const tenant = c.get("tenant");
     const locale = c.req.query("locale") ?? "";

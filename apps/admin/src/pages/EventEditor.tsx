@@ -179,6 +179,12 @@ export function EventEditor() {
                 Elke {dateNl(date, { weekday: "long" })}
               </button>
             </div>
+            {repeat === "weekly" && (
+              <span className="hint">
+                De herhaling volgt de dag van de eerste datum. Wil je een andere dag, pas dan de
+                datum aan.
+              </span>
+            )}
           </div>
           {repeat === "weekly" && (
             <div className="field">

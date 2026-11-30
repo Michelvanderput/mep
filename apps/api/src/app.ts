@@ -38,6 +38,18 @@ export function createApp({ db, mailer, config, storage }: Deps) {
   // Foto's moeten op klantwebsites (andere origin) geladen kunnen worden, vandaar cross-origin.
   app.use(secureHeaders({ crossOriginResourcePolicy: "cross-origin" }));
 
+  // Beheerdata is persoonlijk en altijd actueel: nooit in een browser- of CDN-cache bewaren.
+  app.use(
+    "*",
+    createMiddleware<Env>(async (c, next) => {
+      await next();
+      const p = c.req.path;
+      if (p.startsWith("/t/") || p === "/me" || p.startsWith("/admin/") || p.startsWith("/auth/")) {
+        c.header("cache-control", "no-store");
+      }
+    }),
+  );
+
   app.use(
     createMiddleware<Env>(async (c, next) => {
       const token = getCookie(c, SESSION_COOKIE);
@@ -158,7 +170,11 @@ export function createApp({ db, mailer, config, storage }: Deps) {
     const key = `${asset.storagePrefix}/${width}.webp`;
     const cache = "public, max-age=31536000, immutable";
     const url = await storage.publicUrl?.(key);
-    if (url) return c.redirect(url, 302);
+    if (url) {
+      // id -> bestand verandert nooit: browser en CDN mogen de redirect lang onthouden (sneller laden).
+      c.header("cache-control", cache);
+      return c.redirect(url, 302);
+    }
     const file = await storage.get(key);
     if (!file) return c.text("Niet gevonden", 404);
     return c.body(new Uint8Array(file.data), 200, {

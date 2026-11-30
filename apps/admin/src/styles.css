@@ -645,3 +645,14 @@ textarea.input {
   box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45);
   pointer-events: none;
 }
+
+/* Lege fotoruimte compact houden, gevulde foto begrensd, zodat de velden eronder in beeld blijven */
+.hero-photo:not(.has) {
+  aspect-ratio: auto;
+  min-height: 64px;
+  padding: 10px;
+}
+.hero-photo.has {
+  aspect-ratio: 16 / 10;
+  max-height: 220px;
+}

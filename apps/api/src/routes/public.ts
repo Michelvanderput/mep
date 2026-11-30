@@ -52,7 +52,7 @@ export function publicRoutes(db: Database) {
       if (c.req.method === "GET" && c.res.ok) {
         // De CDN mag 60 s cachen (en daarna kort verouderd serveren); bezoekersbrowsers controleren altijd,
         // anders blijft een weggehaalde melding nog minuten zichtbaar.
-        c.header("vercel-cdn-cache-control", "s-maxage=60, stale-while-revalidate=300");
+        c.header("vercel-cdn-cache-control", "s-maxage=60, stale-while-revalidate=60");
         c.header("cache-control", "public, max-age=0, must-revalidate");
       }
     }),
@@ -232,6 +232,8 @@ export function publicRoutes(db: Database) {
     return c.json({
       events: expandOccurrences(rows, today, { limit }).map(({ event: e, date }) => ({
         id: e.id,
+        /** Uniek per keer (evenement + datum); `id` is gelijk voor alle herhalingen van één evenement. */
+        occurrenceId: `${e.id}:${date}`,
         date,
         startTime: e.startTime,
         endTime: e.endTime,

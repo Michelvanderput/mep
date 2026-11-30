@@ -33,7 +33,7 @@ const OPTIONAL: LocaleId[] = ["en", "de", "fr"];
 export function Translations() {
   const { slug, can } = useTenant();
   const toast = useToast();
-  const tenantInfo = useLoad(() => api<{ locales: string[] }>(`/public/${slug}/info`), [slug]);
+  const tenantInfo = useLoad(() => api<{ locales: string[] }>(`/t/${slug}/locales`), [slug]);
   const [locale, setLocale] = useState<string | null>(null);
   const [onlyMissing, setOnlyMissing] = useState(true);
   const [picking, setPicking] = useState(false);
@@ -94,9 +94,9 @@ export function Translations() {
               {LOCALE_INFO[l as LocaleId]?.name ?? l}
             </button>
           ))}
-          {can("settings") && (
+          {can("settings") && locales.length > 0 && (
             <button type="button" className="chip" onClick={() => setPicking(true)}>
-              {locales.length === 0 ? "+ Taal toevoegen" : "Talen beheren"}
+              Talen beheren
             </button>
           )}
         </div>

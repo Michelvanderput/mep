@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
+import { useToast } from "../components/ui";
 import { useTenant } from "./TenantShell";
 
 const ROLE_NL = {
@@ -8,11 +9,12 @@ const ROLE_NL = {
   kitchen: "Keuken",
   staff: "Medewerker",
 } as const;
-const SOON = ["Evenementen", "Nieuws en acties", "Team en rollen", "Instellingen"];
+const SOON = ["Nieuws en acties", "Instellingen"];
 
 export function More() {
   const { slug, name, role, me, can } = useTenant();
   const navigate = useNavigate();
+  const toast = useToast();
   return (
     <>
       <header className="topbar">
@@ -61,6 +63,7 @@ export function More() {
               className="card"
               style={{ textDecoration: "none", color: "inherit" }}
               download
+              onClick={() => toast("Download gestart")}
             >
               <div className="row">
                 <div className="grow">

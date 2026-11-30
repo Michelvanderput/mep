@@ -13,12 +13,28 @@ export async function api<T = unknown>(
   path: string,
   init?: { method?: string; body?: unknown },
 ): Promise<T> {
-  const res = await fetch(`/api${path}`, {
-    method: init?.method ?? "GET",
-    headers: init?.body !== undefined ? { "content-type": "application/json" } : undefined,
-    body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
-    credentials: "same-origin",
-  });
+  const method = init?.method ?? "GET";
+  const doFetch = () =>
+    fetch(`/api${path}`, {
+      method,
+      headers: init?.body !== undefined ? { "content-type": "application/json" } : undefined,
+      body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
+      credentials: "same-origin",
+      cache: "no-store",
+    });
+  let res: Response;
+  try {
+    res = await doFetch();
+    // Lezen mag veilig opnieuw bij een haperende verbinding of koude start (502-504).
+    if (method === "GET" && res.status >= 502 && res.status <= 504) {
+      await new Promise((r) => setTimeout(r, 500));
+      res = await doFetch();
+    }
+  } catch (err) {
+    if (method !== "GET") throw err;
+    await new Promise((r) => setTimeout(r, 500));
+    res = await doFetch();
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const msg =

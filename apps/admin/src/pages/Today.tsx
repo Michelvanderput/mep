@@ -2,7 +2,7 @@ import { formatPrice, parsePriceToCents } from "@mep/schemas";
 import { type FormEvent, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, useLoad } from "../api";
-import { ErrorBox, Sheet, Spinner, timeAgo, useToast } from "../components/ui";
+import { dateShort, ErrorBox, Sheet, Spinner, timeAgo, useToast } from "../components/ui";
 import { useTenant } from "./TenantShell";
 
 interface Slot {
@@ -153,9 +153,7 @@ export function Today() {
                       <div className="t">{a.text}</div>
                       <div className="s">
                         Melding
-                        {a.endsOn
-                          ? ` · t/m ${a.endsOn.slice(8)}-${a.endsOn.slice(5, 7)}`
-                          : " · tot je hem weghaalt"}
+                        {a.endsOn ? ` · t/m ${dateShort(a.endsOn)}` : " · tot je hem weghaalt"}
                       </div>
                     </div>
                     {can("hours") && (
@@ -176,7 +174,7 @@ export function Today() {
                       <div className="t">{x.name}</div>
                       <div className="s">
                         Dagspecial{x.priceCents !== null ? ` · ${formatPrice(x.priceCents)}` : ""} ·
-                        t/m {x.endsOn.slice(8)}-{x.endsOn.slice(5, 7)}
+                        t/m {dateShort(x.endsOn)}
                       </div>
                     </div>
                     {can("menu") && (
