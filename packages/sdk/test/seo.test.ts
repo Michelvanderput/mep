@@ -1,0 +1,177 @@
+import { describe, expect, test } from "vitest";
+import { type Hours, jsonLdString, type Menu, type Page, restaurantJsonLd } from "../src";
+
+const day = [{ open: "17:00", close: "22:00" }];
+const hours: Hours = {
+  timezone: "Europe/Amsterdam",
+  venue: [
+    [],
+    day,
+    day,
+    day,
+    [
+      { open: "12:00", close: "14:30" },
+      { open: "17:00", close: "23:00" },
+    ],
+    [],
+    [],
+  ],
+  kitchen: [[], [], [], [], [], [], []],
+  exceptions: [
+    { date: "2026-12-25", closed: true, slots: [] },
+    {
+      date: "2026-12-31",
+      closed: false,
+      slots: [{ open: "17:00", close: "20:00" }],
+      reason: "Oudjaar",
+    },
+  ],
+  generatedAt: "2026-11-27T10:00:00Z",
+};
+const info = {
+  name: "Bistro De Haven",
+  type: "restaurant",
+  locales: ["nl"],
+  timezone: "Europe/Amsterdam",
+  modules: [],
+};
+const contact: Page = {
+  key: "contact",
+  title: "Contact",
+  custom: false,
+  content: {
+    street: "Havenkade 12",
+    postalCode: "1011 AB",
+    city: "Amsterdam",
+    phone: "020 123 45 67",
+    email: "info@haven.nl",
+    instagram: "https://instagram.com/haven",
+    facebook: "",
+  },
+};
+const home: Page = {
+  key: "home",
+  title: "Home",
+  custom: false,
+  content: {
+    heroText: "Seizoensgebonden koken.",
+    photo: { id: "p1", path: "/media/p1/1600.webp" },
+  },
+};
+const menus: Menu[] = [
+  {
+    id: "m",
+    name: "Diner",
+    sections: [
+      {
+        id: "s",
+        name: "Voor",
+        items: [
+          {
+            id: "i1",
+            name: "Soep",
+            description: "Pompoen",
+            priceCents: 850,
+            allergens: ["celery"],
+            diets: ["vegan", "spicy"],
+            available: true,
+            photo: null,
+          },
+          {
+            id: "i2",
+            name: "Op",
+            description: "",
+            priceCents: 1000,
+            allergens: null,
+            diets: [],
+            available: false,
+            photo: null,
+          },
+        ],
+      },
+      { id: "leeg", name: "Leeg", items: [] },
+    ],
+  },
+];
+const photoUrl = (id: string, w = 800) => `https://x/api/media/${id}/${w}.webp`;
+
+describe("restaurantJsonLd", () => {
+  const ld = restaurantJsonLd({
+    info,
+    hours,
+    contact,
+    home,
+    menus,
+    siteUrl: "https://haven.nl",
+    photoUrl,
+  }) as Record<string, any>;
+
+  test("basis, adres, contact en foto", () => {
+    expect(ld).toMatchObject({
+      "@context": "https://schema.org",
+      "@type": "Restaurant",
+      name: "Bistro De Haven",
+      url: "https://haven.nl",
+      description: "Seizoensgebonden koken.",
+      telephone: "020 123 45 67",
+      email: "info@haven.nl",
+      image: "https://x/api/media/p1/1600.webp",
+    });
+    expect(ld.address).toEqual({
+      "@type": "PostalAddress",
+      streetAddress: "Havenkade 12",
+      postalCode: "1011 AB",
+      addressLocality: "Amsterdam",
+      addressCountry: "NL",
+    });
+    expect(ld.sameAs).toEqual(["https://instagram.com/haven"]); // lege facebook valt weg
+  });
+
+  test("openingstijden per dag en tijdvak, uitzonderingen als periode", () => {
+    const specs = ld.openingHoursSpecification as Record<string, string>[];
+    expect(specs.filter((s) => s.dayOfWeek === "Friday")).toEqual([
+      expect.objectContaining({ opens: "12:00", closes: "14:30" }),
+      expect.objectContaining({ opens: "17:00", closes: "23:00" }),
+    ]);
+    expect(specs.some((s) => s.dayOfWeek === "Monday")).toBe(false); // gesloten dagen ontbreken
+    expect(specs).toContainEqual(
+      expect.objectContaining({
+        opens: "00:00",
+        closes: "00:00",
+        validFrom: "2026-12-25",
+        validThrough: "2026-12-25",
+      }),
+    );
+    expect(specs).toContainEqual(
+      expect.objectContaining({ opens: "17:00", closes: "20:00", validFrom: "2026-12-31" }),
+    );
+  });
+
+  test("menu: alleen beschikbare gerechten, prijs, dieet; geen allergenen; lege categorie weg", () => {
+    const sections = ld.hasMenu.hasMenuSection;
+    expect(sections).toHaveLength(1);
+    expect(sections[0].hasMenuItem).toHaveLength(1);
+    expect(sections[0].hasMenuItem[0]).toMatchObject({
+      name: "Soep",
+      offers: { price: "8.50", priceCurrency: "EUR" },
+      suitableForDiet: ["https://schema.org/VeganDiet"],
+    });
+    expect(JSON.stringify(ld)).not.toMatch(/celery|allergen/i);
+  });
+
+  test("soort zaak bepaalt het type; ontbrekende gegevens geven geen lege velden", () => {
+    const bare = restaurantJsonLd({
+      info: { ...info, type: "bar" },
+      hours: { ...hours, venue: [[], [], [], [], [], [], []], exceptions: [] },
+      siteUrl: "https://x.nl",
+    });
+    expect(bare["@type"]).toBe("BarOrPub");
+    expect(Object.keys(bare).sort()).toEqual(["@context", "@type", "name", "url"]);
+  });
+
+  test("jsonLdString maakt </script>-injectie onmogelijk", () => {
+    const s = jsonLdString({ name: "</script><script>alert(1)</script>" });
+    expect(s).not.toContain("</script>");
+    expect(JSON.parse(s).name).toBe("</script><script>alert(1)</script>");
+  });
+});

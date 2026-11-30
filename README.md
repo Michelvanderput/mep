@@ -74,6 +74,24 @@ await mep.submit({ name, email, message }); // komt in de inbox
 Allergenen zijn `null` zolang de ondernemer ze niet gecontroleerd heeft: toon dan niets in plaats van "geen allergenen".
 `apps/site-demo` is een werkend voorbeeld (`pnpm dev:local`, daarna `pnpm --filter @mep/site-demo dev`, poort 5174).
 
+## Vindbaarheid in Google
+
+`restaurantJsonLd()` in de SDK maakt schema.org-data (JSON-LD) van wat de ondernemer invulde: type zaak, adres,
+telefoon, sociale links, hoofdfoto, openingstijden per dag en tijdvak (uitzonderingen als aparte periodes, een
+gesloten dag als `00:00–00:00`) en de menukaart met prijzen en dieetlabels. Alleen ingevulde gegevens komen erin;
+allergenen laten we bewust weg. `jsonLdString()` maakt het veilig voor in een `<script type="application/ld+json">`.
+`apps/site-demo` laat het zien, plus meta-beschrijving en OG-tags. Een echte klantsite genereert dit bij het bouwen
+(statisch of server-side) in plaats van in de browser, zodat Google het zonder JavaScript leest.
+
+### Een klantsite op Vercel zetten (voorbeeld: `apps/site-demo`)
+
+1. Nieuw Vercel-project uit dezelfde repo, **Root Directory** `apps/site-demo`, framework Vite.
+2. Omgevingsvariabelen: `VITE_MEP_API` (bv. `https://mep-sage.vercel.app/api`) en `VITE_MEP_TENANT` (de korte naam van de zaak).
+3. Deploy. De site toont dan de live gegevens van die zaak; wijzigingen in de beheer-app staan er binnen ongeveer een minuut.
+4. Voor een eigen klant kopieer je `apps/site-demo` naar een eigen map en pas je ontwerp en teksten aan.
+
+Dit is nog niet getest op een echt Vercel-project (de demo-site bouwt wel).
+
 ## Foto's
 
 Foto's worden bij het uploaden in de browser verkleind (max. 2000 px, onder 4 MB) en op de server omgezet naar

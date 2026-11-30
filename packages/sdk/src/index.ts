@@ -285,3 +285,4 @@ export const contactFields = (page: Page): ContactPage => {
     facebook: text("facebook"),
   };
 };
+export { type JsonLdInput, jsonLdString, restaurantJsonLd } from "./seo";

@@ -3,8 +3,10 @@ import {
   createClient,
   formatPrice,
   type Hours,
+  jsonLdString,
   type Menu,
   paragraphs,
+  restaurantJsonLd,
 } from "@mep/sdk";
 import "./style.css";
 
@@ -164,6 +166,41 @@ async function init(langArg?: string) {
   $("about-body").innerHTML = paragraphs(story)
     .map((p) => `<p>${esc(p)}</p>`)
     .join("");
+  // Vindbaarheid: schema.org-data voor Google, plus meta-beschrijving en OG-tags voor delen.
+  // (Dit demo-voorbeeld doet het in de browser; een echte klantsite genereert het bij het bouwen.)
+  const ld = restaurantJsonLd({
+    info,
+    hours,
+    contact: contactPage,
+    home,
+    menus,
+    siteUrl: location.origin,
+    photoUrl: mep.photoUrl,
+  });
+  document.getElementById("ld-json")?.remove();
+  const ldTag = document.createElement("script");
+  ldTag.id = "ld-json";
+  ldTag.type = "application/ld+json";
+  ldTag.textContent = jsonLdString(ld);
+  document.head.append(ldTag);
+  const setMeta = (attr: "name" | "property", key: string, value: string) => {
+    let el = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
+    if (!el) {
+      el = document.createElement("meta");
+      el.setAttribute(attr, key);
+      document.head.append(el);
+    }
+    el.content = value;
+  };
+  const descr = String(home.content.heroText ?? "") || info.name;
+  setMeta("name", "description", descr);
+  setMeta("property", "og:title", info.name);
+  setMeta("property", "og:description", descr);
+  setMeta("property", "og:type", "restaurant");
+  const hero = home.content.photo;
+  if (hero && typeof hero === "object")
+    setMeta("property", "og:image", mep.photoUrl(hero.id, 1600));
+
   const c = contactFields(contactPage);
   const hasContact = Object.values(c).some(Boolean);
   $("location").hidden = !hasContact;
