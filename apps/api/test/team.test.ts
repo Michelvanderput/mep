@@ -366,3 +366,68 @@ describe("inloglink voor de eigenaar (superadmin)", () => {
     ).toBe(404);
   });
 });
+
+describe("bewaartermijn per soort bericht", () => {
+  test("afgehandelde sollicitaties verdwijnen na 28 dagen, gewone berichten pas na 12 maanden", async () => {
+    const day = 86_400_000;
+    const ago = (d: number) => new Date(Date.now() - d * day);
+    await db.insert(submissions).values([
+      {
+        tenantId,
+        type: "job",
+        name: "sollicitant-60d",
+        email: "a@x.nl",
+        message: "x",
+        status: "done",
+      },
+      {
+        tenantId,
+        type: "job",
+        name: "sollicitant-10d",
+        email: "b@x.nl",
+        message: "x",
+        status: "done",
+      },
+      {
+        tenantId,
+        type: "contact",
+        name: "contact-60d",
+        email: "c@x.nl",
+        message: "x",
+        status: "done",
+      },
+      {
+        tenantId,
+        type: "contact",
+        name: "contact-400d",
+        email: "d@x.nl",
+        message: "x",
+        status: "done",
+      },
+      {
+        tenantId,
+        type: "job",
+        name: "sollicitant-nieuw",
+        email: "e@x.nl",
+        message: "x",
+        status: "new",
+      },
+    ]);
+    for (const [name, d] of [
+      ["sollicitant-60d", 60],
+      ["sollicitant-10d", 10],
+      ["contact-60d", 60],
+      ["contact-400d", 400],
+      ["sollicitant-nieuw", 90],
+    ] as const) {
+      await db
+        .update(submissions)
+        .set({ updatedAt: ago(d) })
+        .where(eq(submissions.name, name));
+    }
+    const result = await runCleanup(db);
+    expect(result.submissions).toBe(2);
+    const left = (await db.select().from(submissions)).map((s) => s.name).sort();
+    expect(left).toEqual(["contact-60d", "sollicitant-10d", "sollicitant-nieuw"]);
+  });
+});

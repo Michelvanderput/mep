@@ -29,7 +29,7 @@ import {
   verifyLogin,
 } from "./auth";
 import { runCleanup } from "./cleanup";
-import type { Config } from "./config";
+import { type Config, isEuDatabaseRegion, isEuFunctionRegion } from "./config";
 import type { Mailer } from "./mailer";
 import { notifyNewSubmission } from "./notify";
 import { publicRoutes } from "./routes/public";
@@ -82,7 +82,21 @@ export function createApp({ db, mailer, config, storage }: Deps) {
     await next();
   });
 
-  app.get("/health", (c) => c.json({ ok: true }));
+  // Gezondheid en regio's. Handig om te controleren dat functie én database in de EU staan (AVG).
+  app.get("/health", (c) => {
+    const fn = config.functionRegion;
+    const dbr = config.databaseRegion;
+    const fnEu = isEuFunctionRegion(fn);
+    const dbEu = isEuDatabaseRegion(dbr);
+    return c.json({
+      ok: true,
+      regions: {
+        function: fn,
+        database: dbr,
+        eu: fnEu === null || dbEu === null ? null : fnEu && dbEu,
+      },
+    });
+  });
 
   // --- Auth (magic link) ---
   app.post("/auth/request", zValidator("json", requestLoginSchema), async (c) => {

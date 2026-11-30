@@ -116,3 +116,39 @@ describe("tenants (superadmin)", () => {
     );
   });
 });
+
+describe("health en regio's", () => {
+  test("zonder gegevens onbekend; met EU-functie en EU-database true, met VS-functie false", async () => {
+    const mk = (env: Record<string, string>) =>
+      createApp({ db, mailer, config: loadConfig(env), storage: memoryStorage() });
+    const none = await (await mk({}).request("/health")).json();
+    expect(none).toEqual({ ok: true, regions: { function: null, database: null, eu: null } });
+
+    const eu = await (
+      await mk({
+        VERCEL_REGION: "fra1",
+        DATABASE_URL: "postgres://u:p@ep-x-pooler.eu-central-1.aws.neon.tech/db",
+      }).request("/health")
+    ).json();
+    expect(eu.regions).toEqual({ function: "fra1", database: "eu-central-1", eu: true });
+
+    const us = await (
+      await mk({
+        VERCEL_REGION: "iad1",
+        DATABASE_URL: "postgres://u:p@ep-x.us-east-2.aws.neon.tech/db",
+      }).request("/health")
+    ).json();
+    expect(us.regions).toEqual({ function: "iad1", database: "us-east-2", eu: false });
+
+    // functie in de EU, database in de VS: niet in orde
+    const mixed = await (
+      await mk({
+        VERCEL_REGION: "fra1",
+        DATABASE_URL: "postgres://u:p@ep-x.us-east-2.aws.neon.tech/db",
+      }).request("/health")
+    ).json();
+    expect(mixed.regions.eu).toBe(false);
+    // geheimen komen nooit in het antwoord
+    expect(JSON.stringify(mixed)).not.toMatch(/postgres|ep-x|:p@/);
+  });
+});

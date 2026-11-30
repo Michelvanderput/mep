@@ -5,6 +5,33 @@ export interface Config {
   sessionTtlMs: number;
   /** Geheim voor de dagelijkse opruim-cron; zonder dit is /cron/cleanup uitgeschakeld. */
   cronSecret?: string;
+  /** Regio van de Vercel-functie (bv. "iad1", "fra1"), alleen informatief. */
+  functionRegion: string | null;
+  /** Regio van de database, afgeleid van de host van DATABASE_URL (bv. "eu-central-1"). */
+  databaseRegion: string | null;
+}
+
+/** Haalt de regio uit een Neon-host zoals `ep-xxx-pooler.eu-central-1.aws.neon.tech`. */
+export function databaseRegionFromUrl(url: string | undefined): string | null {
+  if (!url) return null;
+  try {
+    const host = new URL(url).hostname;
+    return /\.([a-z]{2}-[a-z]+-\d)\.(?:aws|azure)\.neon\.tech$/.exec(host)?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+const EU_FUNCTION_REGIONS = ["fra", "arn", "cdg", "lhr", "dub"];
+
+/** Staat dit in de EU? null = onbekend. */
+export function isEuFunctionRegion(region: string | null): boolean | null {
+  if (!region) return null;
+  return EU_FUNCTION_REGIONS.some((p) => region.startsWith(p));
+}
+export function isEuDatabaseRegion(region: string | null): boolean | null {
+  if (!region) return null;
+  return region.startsWith("eu-");
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -14,5 +41,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     loginTokenTtlMs: 15 * 60 * 1000,
     sessionTtlMs: 30 * 24 * 60 * 60 * 1000,
     cronSecret: env.CRON_SECRET,
+    functionRegion: env.VERCEL_REGION ?? null,
+    databaseRegion: databaseRegionFromUrl(env.DATABASE_URL),
   };
 }

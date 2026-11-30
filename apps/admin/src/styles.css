@@ -12,8 +12,8 @@
   --warn-bg: #fdf0dc;
   --danger: #b3261e;
   --ok-bg: #dcefe8;
-  --font: "Inter", system-ui, sans-serif;
-  --display: "Space Grotesk", "Inter", system-ui, sans-serif;
+  --font: "Inter Variable", system-ui, sans-serif;
+  --display: "Space Grotesk Variable", "Inter Variable", system-ui, sans-serif;
   --tabbar: 64px;
   color-scheme: light;
 }

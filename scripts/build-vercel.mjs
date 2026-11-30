@@ -62,6 +62,9 @@ await writeFile(
     shouldAddHelpers: false,
     supportsResponseStreaming: true,
     maxDuration: 30,
+    // Zet MEP_FUNCTION_REGION (bv. "fra1") samen met een database in dezelfde regio. Een functie in
+    // Frankfurt met een database in de VS (of andersom) is traag en niet AVG-proof.
+    ...(process.env.MEP_FUNCTION_REGION ? { regions: [process.env.MEP_FUNCTION_REGION] } : {}),
   }),
 );
 

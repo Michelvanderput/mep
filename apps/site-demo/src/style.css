@@ -5,7 +5,7 @@
   --line: #e2d9cb;
   --accent: #8c3b22;
   --card: #fffaf2;
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: "Inter Variable", system-ui, sans-serif;
 }
 * {
   box-sizing: border-box;
@@ -24,7 +24,7 @@ body {
 h1,
 h2,
 h3 {
-  font-family: "Fraunces", Georgia, serif;
+  font-family: "Fraunces Variable", Georgia, serif;
   font-weight: 700;
   margin: 0;
 }

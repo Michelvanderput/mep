@@ -22,6 +22,19 @@ branch nooit gedraaid en de beheer-app heeft nul geautomatiseerde tests.
 
 ---
 
+## Voortgang P0 (bijgewerkt)
+
+| P0 | Status | Wat er gedaan is | Wat jij nog moet doen |
+|---|---|---|---|
+| **D1 Allergenen** | Opgelost (code) | Expliciete keuze: nog niet gecontroleerd, geen allergenen, of een lijst. Onbekend toont op de site altijd "vraag de bediening" (SDK `allergenInfo`). Migratie zet bestaande gerechten zonder allergenen terug naar "controleren". | Bestaande klanten vooraf waarschuwen dat ze opnieuw bevestigen. |
+| **F1 Melding bij nieuw bericht** | Opgelost (code) | Mail naar eigenaar en manager bij elk bericht, met reply-to naar de gast, max. 10 per uur, onderwerpregel kogelvrij. Waarschuwing in de logs zonder mailprovider. | Mailprovider en domein instellen (`docs/LAUNCH-CHECKLIST.md` B). |
+| **D2 Tijden na middernacht** | Opgelost (code) | Tijdvakken over middernacht in status, validatie, uitzonderingen, beheer-app en Google-data. | Niets. |
+| **S1 Regio** | Gedeeltelijk | `/api/health` toont functie- en databaseregio en of alles in de EU staat; `MEP_FUNCTION_REGION` zet de functieregio; lettertypen zelf gehost (geen verkeer naar Google); sollicitaties na 28 dagen verwijderd. | Database naar de EU verplaatsen indien nodig en daarna de functieregio zetten (`docs/LAUNCH-CHECKLIST.md` A). |
+| **S2 Juridisch** | Sjablonen | Concepten in `docs/legal/`: verwerkersovereenkomst, privacyverklaring voor de klantsite, checklist algemene voorwaarden. | Laten toetsen door een jurist en invullen. |
+| **H1 Vercel-plan** | Besluit voor jou | Beschreven in de checklist. | Voorwaarden lezen en het juiste plan kiezen vóór de eerste betalende klant. |
+
+---
+
 ## 2. Wat er staat (feiten)
 
 | Onderdeel | Stand |
