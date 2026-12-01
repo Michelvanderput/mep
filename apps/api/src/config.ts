@@ -42,6 +42,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     sessionTtlMs: 30 * 24 * 60 * 60 * 1000,
     cronSecret: env.CRON_SECRET,
     functionRegion: env.VERCEL_REGION ?? null,
-    databaseRegion: databaseRegionFromUrl(env.DATABASE_URL),
+    databaseRegion: databaseRegionFromUrl(env.EU_DATABASE_URL ?? env.DATABASE_URL),
   };
 }
