@@ -303,3 +303,40 @@ describe("validatie van tijdvakken", () => {
     ).toBe(true);
   });
 });
+
+import { domainListSchema, normalizeDomain, originAllowed } from "../src";
+
+describe("toegestane websites", () => {
+  test("normalizeDomain maakt schone hostnamen en weigert onzin", () => {
+    expect(normalizeDomain("https://www.Bistro-De-Haven.nl/contact?x=1")).toBe(
+      "www.bistro-de-haven.nl",
+    );
+    expect(normalizeDomain(" bistro.nl ")).toBe("bistro.nl");
+    expect(normalizeDomain("bistro.nl:8080/pad")).toBe("bistro.nl");
+    for (const bad of ["", "localhost", "geen domein", "-x.nl", "x..nl", "http://", "a@b.nl"])
+      expect(normalizeDomain(bad)).toBeNull();
+  });
+
+  test("lijst: ontdubbelen, lege regels weg, foutmelding met de foute invoer, maximaal 10", () => {
+    expect(domainListSchema.parse(["Bistro.nl", "https://bistro.nl/", "", "cafe.nl"])).toEqual([
+      "bistro.nl",
+      "cafe.nl",
+    ]);
+    const bad = domainListSchema.safeParse(["bistro.nl", "geen domein"]);
+    expect(bad.success).toBe(false);
+    expect(JSON.stringify(bad.error?.issues)).toContain("geen domein");
+    expect(
+      domainListSchema.safeParse(Array.from({ length: 11 }, (_, i) => `a${i}.nl`)).success,
+    ).toBe(false);
+  });
+
+  test("originAllowed: lege lijst = alles; anders domein of subdomein, en zonder Origin niet", () => {
+    expect(originAllowed([], undefined)).toBe(true);
+    expect(originAllowed(["bistro.nl"], "https://bistro.nl")).toBe(true);
+    expect(originAllowed(["bistro.nl"], "https://www.bistro.nl")).toBe(true);
+    expect(originAllowed(["bistro.nl"], "https://evilbistro.nl")).toBe(false); // geen losse eindovereenkomst
+    expect(originAllowed(["bistro.nl"], "https://bistro.nl.evil.com")).toBe(false);
+    expect(originAllowed(["bistro.nl"], undefined)).toBe(false);
+    expect(originAllowed(["bistro.nl"], "geen-url")).toBe(false);
+  });
+});

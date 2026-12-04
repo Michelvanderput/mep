@@ -84,6 +84,7 @@ export function slugify(input: string): string {
     .slice(0, 40);
 }
 
+export * from "./domains";
 export * from "./events";
 export * from "./holidays";
 export * from "./hours";

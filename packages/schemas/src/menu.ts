@@ -81,7 +81,12 @@ export const publicSubmissionSchema = z.object({
   email: z.string().trim().toLowerCase().max(254).pipe(z.email()),
   phone: z.string().trim().max(30).optional(),
   message: z.string().trim().min(1).max(3000),
-  data: z.record(z.string(), z.union([z.string().max(300), z.number(), z.boolean()])).optional(),
+  // Optionele extra velden (bv. datum, aantal personen). Begrensd, anders kan één verzoek de database vullen.
+  data: z
+    .record(z.string().max(40), z.union([z.string().max(300), z.number(), z.boolean()]))
+    .refine((d) => Object.keys(d).length <= 20, "Te veel velden")
+    .refine((d) => JSON.stringify(d).length <= 2000, "De extra gegevens zijn te groot")
+    .optional(),
   /** Honeypot: echte bezoekers laten dit leeg. */
   website: z.string().max(0).optional(),
 });

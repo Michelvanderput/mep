@@ -51,7 +51,8 @@ export function Settings() {
   const { slug, refreshMe } = useTenant();
   const toast = useToast();
   const settings = useLoad(
-    () => api<{ name: string; type: string; slug: string }>(`/t/${slug}/settings`),
+    () =>
+      api<{ name: string; type: string; slug: string; domains: string[] }>(`/t/${slug}/settings`),
     [slug],
   );
   const activity = useLoad(
@@ -60,6 +61,7 @@ export function Settings() {
   );
   const [name, setName] = useState("");
   const [type, setType] = useState("restaurant");
+  const [domainsText, setDomainsText] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
 
@@ -67,6 +69,7 @@ export function Settings() {
     if (!settings.data) return;
     setName(settings.data.name);
     setType(settings.data.type);
+    setDomainsText(settings.data.domains.join("\n"));
   }, [settings.data]);
 
   if (settings.loading) return <Spinner />;
@@ -75,14 +78,21 @@ export function Settings() {
       <ErrorBox message={settings.error?.message ?? "Onbekende fout"} onRetry={settings.reload} />
     );
 
-  const dirty = name.trim() !== settings.data.name || type !== settings.data.type;
+  const domains = domainsText
+    .split(/[\n,]/)
+    .map((d) => d.trim())
+    .filter(Boolean);
+  const dirty =
+    name.trim() !== settings.data.name ||
+    type !== settings.data.type ||
+    JSON.stringify(domains) !== JSON.stringify(settings.data.domains);
 
   async function save(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setProblem("");
     try {
-      await api(`/t/${slug}/settings`, { method: "PATCH", body: { name, type } });
+      await api(`/t/${slug}/settings`, { method: "PATCH", body: { name, type, domains } });
       toast("Opgeslagen");
       refreshMe();
       await Promise.all([settings.reload(), activity.reload()]);
@@ -133,6 +143,24 @@ export function Settings() {
               ))}
             </select>
             <span className="hint">Helpt Google je zaak te begrijpen.</span>
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="sd">
+              Toegestane websites voor het formulier
+            </label>
+            <textarea
+              id="sd"
+              className="input"
+              style={{ minHeight: 80 }}
+              value={domainsText}
+              onChange={(e) => setDomainsText(e.target.value)}
+              placeholder={"bistrodehaven.nl\nwww.bistrodehaven.nl"}
+            />
+            <span className="hint">
+              Eén per regel. Alleen deze websites (en hun subdomeinen) kunnen berichten naar je
+              inbox sturen. Laat leeg om elke website toe te staan. Vul dit in zodra je site live
+              is: dat houdt spam van andere sites tegen.
+            </span>
           </div>
           <div className="s">
             Korte naam in de URL: {settings.data.slug} (kan niet gewijzigd worden)

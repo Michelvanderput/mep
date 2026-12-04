@@ -57,6 +57,13 @@
       "when": 1796042532183,
       "tag": "0007_reset_unverified_allergens",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796396676095,
+      "tag": "0008_chemical_quasar",
+      "breakpoints": true
     }
   ]
 }

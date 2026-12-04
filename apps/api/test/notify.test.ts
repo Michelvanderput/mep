@@ -111,3 +111,60 @@ describe("melding bij een nieuw bericht", () => {
     expect(mailer.sent).toHaveLength(0);
   });
 });
+
+describe("misbruik: toegestane websites en limiet per bezoeker", () => {
+  const mk = () =>
+    createApp({
+      db,
+      mailer: memoryMailer(),
+      config: loadConfig({ IP_HASH_SALT: "test-zout" }),
+      storage: memoryStorage(),
+    });
+  const send = (
+    app: ReturnType<typeof createApp>,
+    i: number,
+    headers: Record<string, string> = {},
+  ) =>
+    app.request("/public/haven/forms", {
+      method: "POST",
+      headers: { "content-type": "application/json", ...headers },
+      body: JSON.stringify({ name: `Gast ${i}`, email: `g${i}@example.nl`, message: "hoi" }),
+    });
+
+  test("met toegestane websites: alleen die (en subdomeinen), niet zonder Origin; zonder lijst open", async () => {
+    const app = mk();
+    await db.update(tenants).set({ domains: ["haven.nl"] });
+    expect((await send(app, 1, { origin: "https://haven.nl" })).status).toBe(201);
+    expect((await send(app, 2, { origin: "https://www.haven.nl" })).status).toBe(201);
+    const evil = await send(app, 3, { origin: "https://evil.nl" });
+    expect(evil.status).toBe(403);
+    expect((await evil.json()).error).toContain("alleen vanaf de website");
+    expect((await send(app, 4)).status).toBe(403); // geen Origin
+    await db.update(tenants).set({ domains: [] });
+    expect((await send(app, 5)).status).toBe(201); // lijst leeg = elke website
+  });
+
+  test("per bezoeker max. 5 per uur per zaak; andere bezoeker mag wel; adres wordt gehasht opgeslagen", async () => {
+    const app = mk();
+    const ip = { "x-forwarded-for": "203.0.113.7, 10.0.0.1" };
+    for (let i = 0; i < 5; i++) expect((await send(app, i, ip)).status).toBe(201);
+    const blocked = await send(app, 6, ip);
+    expect(blocked.status).toBe(429);
+    expect((await send(app, 7, { "x-forwarded-for": "198.51.100.9" })).status).toBe(201);
+
+    const rows = await db.select().from(submissions);
+    const hashes = rows.map((r) => r.ipHash);
+    expect(hashes.every((h) => h && /^[0-9a-f]{32}$/.test(h))).toBe(true);
+    expect(JSON.stringify(rows)).not.toContain("203.0.113.7");
+    // zelfde bezoeker, ander zout => ander pseudoniem (zout wordt gebruikt)
+    const other = createApp({
+      db,
+      mailer: memoryMailer(),
+      config: loadConfig({ IP_HASH_SALT: "ander-zout" }),
+      storage: memoryStorage(),
+    });
+    await send(other, 99, { "x-forwarded-for": "198.51.100.9" });
+    const last = (await db.select().from(submissions)).find((r) => r.name === "Gast 99");
+    expect(last?.ipHash).not.toBe(rows.find((r) => r.name === "Gast 7")?.ipHash);
+  });
+});

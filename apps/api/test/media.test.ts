@@ -174,3 +174,24 @@ describe("media", () => {
     expect((await upload(cookie, await png(50, 50))).status).toBe(201);
   });
 });
+
+describe("alleen echte fotoformaten", () => {
+  test("SVG wordt geweigerd (ook als het .png heet), JPEG en GIF worden geaccepteerd", async () => {
+    const cookie = await member("sanne@example.nl", "haven", "owner", tenantId);
+    const svg = Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="red"/></svg>',
+    );
+    const bad = await upload(cookie, svg, "x.png", "image/png");
+    expect(bad.status).toBe(415);
+    expect((await bad.json()).error).toContain("geldige foto");
+
+    const jpeg = await sharp({ create: { width: 30, height: 30, channels: 3, background: "#0a0" } })
+      .jpeg()
+      .toBuffer();
+    expect((await upload(cookie, jpeg, "x.jpg", "image/jpeg")).status).toBe(201);
+    const gif = await sharp({ create: { width: 30, height: 30, channels: 3, background: "#00a" } })
+      .gif()
+      .toBuffer();
+    expect((await upload(cookie, gif, "x.gif", "image/gif")).status).toBe(201);
+  });
+});

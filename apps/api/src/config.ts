@@ -7,6 +7,8 @@ export interface Config {
   cronSecret?: string;
   /** Regio van de Vercel-functie (bv. "iad1", "fra1"), alleen informatief. */
   functionRegion: string | null;
+  /** Zout voor het hashen van IP-adressen (misbruikbeperking). Zet IP_HASH_SALT in productie. */
+  ipHashSalt: string;
   /** Regio van de database, afgeleid van de host van DATABASE_URL (bv. "eu-central-1"). */
   databaseRegion: string | null;
 }
@@ -42,6 +44,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     sessionTtlMs: 30 * 24 * 60 * 60 * 1000,
     cronSecret: env.CRON_SECRET,
     functionRegion: env.VERCEL_REGION ?? null,
+    ipHashSalt: env.IP_HASH_SALT ?? env.CRON_SECRET ?? "mep-lokaal",
     databaseRegion: databaseRegionFromUrl(env.EU_DATABASE_URL ?? env.DATABASE_URL),
   };
 }

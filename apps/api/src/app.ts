@@ -10,6 +10,7 @@ import {
 import {
   createTenantSchema,
   MEDIA_WIDTHS,
+  originAllowed,
   publicSubmissionSchema,
   requestLoginSchema,
   verifyLoginSchema,
@@ -20,6 +21,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { cors } from "hono/cors";
 import { createMiddleware } from "hono/factory";
 import { secureHeaders } from "hono/secure-headers";
+import { clientIpHash } from "./abuse";
 import {
   createLoginToken,
   destroySession,
@@ -258,6 +260,16 @@ export function createApp({ db, mailer, config, storage }: Deps) {
     if (tenant?.status !== "active") return c.json({ error: "Zaak niet gevonden" }, 404);
     const b = c.req.valid("json");
 
+    // Toegestane websites: heeft de zaak er ingesteld, dan moet het verzoek van een van die sites komen.
+    // (Een browser stuurt altijd een Origin mee; een script zonder Origin wordt dan geweigerd.)
+    if (!originAllowed(tenant.domains, c.req.header("origin"))) {
+      return c.json(
+        { error: "Dit formulier mag alleen vanaf de website van de zaak worden verstuurd" },
+        403,
+      );
+    }
+    const ipHash = clientIpHash(c.req.raw.headers, config.ipHashSalt);
+
     // Spambeveiliging (werkt ook serverless, want de tellers staan in de database):
     // per zaak max. 60 berichten per uur, per afzender max. 3 per 10 minuten.
     const since = (ms: number) => new Date(Date.now() - ms);
@@ -277,7 +289,26 @@ export function createApp({ db, mailer, config, storage }: Deps) {
           gte(submissions.createdAt, since(600_000)),
         ),
       );
-    if (perTenant >= 60 || perSender >= 3) {
+    // Per bezoeker (gehasht IP): max. 5 per uur bij deze zaak en 20 per uur bij alle zaken samen.
+    let ipBlocked = false;
+    if (ipHash) {
+      const [{ ipHere } = { ipHere: 0 }] = await db
+        .select({ ipHere: count() })
+        .from(submissions)
+        .where(
+          and(
+            eq(submissions.ipHash, ipHash),
+            eq(submissions.tenantId, tenant.id),
+            gte(submissions.createdAt, since(3_600_000)),
+          ),
+        );
+      const [{ ipAll } = { ipAll: 0 }] = await db
+        .select({ ipAll: count() })
+        .from(submissions)
+        .where(and(eq(submissions.ipHash, ipHash), gte(submissions.createdAt, since(3_600_000))));
+      ipBlocked = ipHere >= 5 || ipAll >= 20;
+    }
+    if (perTenant >= 60 || perSender >= 3 || ipBlocked) {
       return c.json(
         {
           error: "Je hebt net al een bericht gestuurd. Probeer het over een paar minuten opnieuw.",
@@ -294,6 +325,7 @@ export function createApp({ db, mailer, config, storage }: Deps) {
       phone: b.phone ?? null,
       message: b.message,
       data: b.data ?? null,
+      ipHash,
     });
 
     // Laat de ondernemer het weten. Hoogstens 10 mails per uur per zaak, zodat spam zijn

@@ -735,3 +735,48 @@ describe("tijden na middernacht via de API", () => {
     expect(pub.exceptions.at(-1).slots).toEqual([{ open: "20:00", close: "01:00" }]);
   });
 });
+
+describe("toegestane websites instellen", () => {
+  test("eigenaar stelt ze in; schoon opgeslagen; ongeldige invoer geeft een duidelijke melding", async () => {
+    const owner = await addMember("sanne@example.nl", "owner");
+    expect(
+      (await (await send("GET", "/t/haven/settings", undefined, owner)).json()).domains,
+    ).toEqual([]);
+
+    const ok = await send(
+      "PATCH",
+      "/t/haven/settings",
+      { name: "De Haven", type: "restaurant", domains: ["https://www.Haven.nl/", "haven.nl", ""] },
+      owner,
+    );
+    expect(ok.status).toBe(200);
+    expect(
+      (await (await send("GET", "/t/haven/settings", undefined, owner)).json()).domains,
+    ).toEqual(["www.haven.nl", "haven.nl"]);
+
+    const bad = await send(
+      "PATCH",
+      "/t/haven/settings",
+      { name: "De Haven", type: "restaurant", domains: ["geen domein"] },
+      owner,
+    );
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).error).toContain("geen geldig domein");
+
+    // zonder domains-veld blijven ze staan
+    await send("PATCH", "/t/haven/settings", { name: "De Haven 2", type: "restaurant" }, owner);
+    expect(
+      (await (await send("GET", "/t/haven/settings", undefined, owner)).json()).domains,
+    ).toEqual(["www.haven.nl", "haven.nl"]);
+    // en leegmaken kan
+    await send(
+      "PATCH",
+      "/t/haven/settings",
+      { name: "De Haven 2", type: "restaurant", domains: [] },
+      owner,
+    );
+    expect(
+      (await (await send("GET", "/t/haven/settings", undefined, owner)).json()).domains,
+    ).toEqual([]);
+  });
+});

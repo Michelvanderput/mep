@@ -283,13 +283,18 @@ export const submissions = pgTable(
     message: text("message").notNull(),
     data: jsonb("data").$type<Record<string, string | number | boolean>>(),
     note: text("note"),
+    /** Gehasht IP-adres (nooit het adres zelf), alleen om misbruik te beperken; verdwijnt met het bericht. */
+    ipHash: text("ip_hash"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow()
       .$onUpdate(() => new Date()),
   },
-  (t) => [index("submissions_tenant_status_idx").on(t.tenantId, t.status, t.createdAt)],
+  (t) => [
+    index("submissions_tenant_status_idx").on(t.tenantId, t.status, t.createdAt),
+    index("submissions_ip_idx").on(t.ipHash, t.createdAt),
+  ],
 );
 
 // ---------------------------------------------------------------------------

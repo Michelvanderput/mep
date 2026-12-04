@@ -431,3 +431,31 @@ describe("bewaartermijn per soort bericht", () => {
     expect(left).toEqual(["contact-60d", "sollicitant-10d", "sollicitant-nieuw"]);
   });
 });
+
+describe("formulier: begrensd extra gegevens", () => {
+  test("te veel of te grote extra velden worden geweigerd, normale aanvragen niet", async () => {
+    const post = (data: Record<string, string>) =>
+      send("POST", "/public/haven/forms", {
+        name: "A",
+        email: "a@example.nl",
+        message: "hoi",
+        data,
+      });
+    expect((await post({ guests: "14", date: "2026-12-12" })).status).toBe(201);
+
+    const many = Object.fromEntries(Array.from({ length: 21 }, (_, i) => [`k${i}`, "x"]));
+    const tooMany = await post(many);
+    expect(tooMany.status).toBe(400);
+    expect((await tooMany.json()).error).toBe("Te veel velden");
+
+    const big = Object.fromEntries(
+      Array.from({ length: 10 }, (_, i) => [`k${i}`, "x".repeat(250)]),
+    );
+    expect((await (await post(big)).json()).error).toBe("De extra gegevens zijn te groot");
+
+    expect((await post({ ["k".repeat(41)]: "x" })).status).toBe(400);
+    // niets onbeperkts in de database terechtgekomen
+    const rows = await db.select().from(submissions);
+    expect(rows).toHaveLength(1);
+  });
+});

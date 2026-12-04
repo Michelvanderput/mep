@@ -22,6 +22,7 @@ import {
   computeOpenStatus,
   createPageSchema,
   daySlotsSchema,
+  domainListSchema,
   emailSchema,
   eventInputSchema,
   exceptionInputSchema,
@@ -960,6 +961,8 @@ export function tenantRoutes(
   const settingsSchema = z.object({
     name: z.string().trim().min(2, "Geef je zaak een naam van minstens 2 tekens").max(100),
     type: z.enum(TENANT_TYPES),
+    /** Websites waarvandaan het formulier gebruikt mag worden; leeg = elke website. */
+    domains: domainListSchema.optional(),
   });
 
   r.get("/settings", need("settings"), (c) => {
@@ -970,13 +973,17 @@ export function tenantRoutes(
       slug: t.slug,
       timezone: t.timezone,
       locales: t.locales,
+      domains: t.domains,
     });
   });
 
   r.patch("/settings", need("settings"), zValidator("json", settingsSchema), async (c) => {
     const tenant = c.get("tenant");
     const b = c.req.valid("json");
-    await db.update(tenants).set({ name: b.name, type: b.type }).where(eq(tenants.id, tenant.id));
+    await db
+      .update(tenants)
+      .set({ name: b.name, type: b.type, ...(b.domains !== undefined && { domains: b.domains }) })
+      .where(eq(tenants.id, tenant.id));
     await audit(c, "settings.update");
     return c.json({ ok: true });
   });

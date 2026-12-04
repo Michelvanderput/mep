@@ -82,6 +82,7 @@ Plaats, datum en handtekeningen: `[Klant]` / `[Verwerker]`
 | **Doel** | Website en beheeromgeving van Klant exploiteren; berichten van bezoekers ontvangen en doorgeven aan Klant |
 | **Betrokkenen** | Bezoekers die het formulier gebruiken; personeel van Klant dat MEP gebruikt |
 | **Persoonsgegevens bezoekers** | Naam, e-mailadres, telefoonnummer (optioneel), bericht, en per formuliertype optionele velden (bijv. datum, aantal personen, gelegenheid, budget bij een groepsaanvraag) |
+| **Technische gegevens** | Een gehasht (niet terug te rekenen) IP-adres bij elk bericht, uitsluitend om misbruik van het formulier te beperken; wordt met het bericht verwijderd |
 | **Persoonsgegevens personeel** | Naam (optioneel), e-mailadres, rol, tijdstip van inloggen, overzicht van wijzigingen (wie, wat, wanneer) |
 | **Bijzondere persoonsgegevens** | Niet bedoeld. Klant vraagt bezoekers er niet om. Een bericht kan toevallig dieetwensen bevatten; Klant gaat daar zorgvuldig mee om. |
 | **Bewaartermijn** | Afgehandelde berichten: 12 maanden na afhandeling; afgehandelde sollicitaties: 28 dagen. Inlogtokens en sessies verlopen automatisch. Wijzigingsoverzicht: `[bepaal, nu onbeperkt]` |
