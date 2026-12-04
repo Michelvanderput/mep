@@ -15,7 +15,6 @@ import {
   specials,
   submissions,
   tenants,
-  translations as translationsTable,
   users as usersTable,
 } from "@mep/db";
 import {
@@ -43,14 +42,12 @@ import {
   ROLES,
   type Role,
   savePageSchema,
-  slotSchema,
   slugify,
   soldOutSchema,
   specialInputSchema,
   submissionPatchSchema,
   TENANT_TYPES,
   templateFor,
-  type WeekSchedule,
   weekScheduleSchema,
 } from "@mep/schemas";
 import { and, asc, count, desc, eq } from "drizzle-orm";

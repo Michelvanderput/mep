@@ -45,8 +45,7 @@ export function publicRoutes(db: Database) {
         .from(tenants)
         .where(eq(tenants.slug, c.req.param("slug") ?? ""))
         .limit(1);
-      if (!tenant || tenant.status !== "active")
-        return c.json({ error: "Zaak niet gevonden" }, 404);
+      if (tenant?.status !== "active") return c.json({ error: "Zaak niet gevonden" }, 404);
       c.set("tenant", tenant);
       await next();
       if (c.req.method === "GET" && c.res.ok) {

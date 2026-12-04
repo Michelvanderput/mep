@@ -225,7 +225,7 @@ describe("tenant-isolatie", () => {
     expect((await call(A.cookie, "GET", `/t/zaak-a/items/${ZERO}`)).status).toBe(404);
 
     // Publieke API van A toont niets van B
-    for (const path of ["menus", "pages/" + pageKey, "events", "announcements", "specials"]) {
+    for (const path of ["menus", `pages/${pageKey}`, "events", "announcements", "specials"]) {
       const pub = await (await app.request(`/public/zaak-a/${path}`)).text();
       expect(pub, `publiek ${path} van A lekt B`).not.toMatch(
         /Soep|alleen voor B|Feest|Melding B|Special B/,

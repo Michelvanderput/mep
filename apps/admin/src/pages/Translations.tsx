@@ -81,12 +81,11 @@ export function Translations() {
         <h1>Vertalingen</h1>
       </header>
       <main className="content">
-        <div className="chips" role="tablist" aria-label="Taal">
+        <div className="chips" role="group" aria-label="Taal">
           {locales.map((l) => (
             <button
               key={l}
               type="button"
-              role="tab"
               className="chip"
               aria-pressed={locale === l}
               onClick={() => setLocale(l)}
@@ -228,7 +227,8 @@ function EntryCard({
             <label className="label" htmlFor={id}>
               {f.label}
             </label>
-            <div className="src" aria-label={`Nederlands: ${f.source}`}>
+            <div className="src">
+              <span className="sr-only">Nederlands: </span>
               {f.source}
             </div>
             {f.multiline ? (

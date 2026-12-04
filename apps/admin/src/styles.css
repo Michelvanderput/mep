@@ -550,7 +550,7 @@ textarea.input {
 }
 @media (prefers-reduced-motion: reduce) {
   * {
-    transition: none !important;
+    transition: none;
   }
 }
 .timerow input[type="time"]::-webkit-calendar-picker-indicator {
@@ -656,4 +656,34 @@ textarea.input {
 .hero-photo.has {
   aspect-ratio: 16 / 10;
   max-height: 220px;
+}
+
+/* Achtergrond van een sheet is een knop (toetsenbord-neutraal); de sheet ligt erboven. */
+.scrim-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: default;
+}
+.sheet {
+  position: relative;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+button.focus-wrap {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
 }

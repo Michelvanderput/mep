@@ -164,12 +164,11 @@ export function Menu() {
           </div>
         ) : (
           <>
-            <div className="chips scroll" role="tablist" aria-label="Kaarten">
+            <div className="chips scroll" role="group" aria-label="Kaarten">
               {data.menus.map((m) => (
                 <button
                   key={m.id}
                   type="button"
-                  role="tab"
                   className="chip"
                   aria-pressed={m.id === menu?.id}
                   onClick={() => setActiveId(m.id)}

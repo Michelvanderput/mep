@@ -148,6 +148,16 @@ RLS zou de tenant-scheiding ook in de database afdwingen. Het vraagt een niet-ei
 tenant-instelling per transactie en aanpassing van alle publieke routes en de cron, en gedraagt zich anders per
 Postgres-aanbieder (Neon, gepoolde verbindingen). Doe dit op het echte platform, met de isolatietest als vangnet.
 
+## Kwaliteit
+
+`pnpm lint` (Biome, aanbevolen regels), `pnpm typecheck` en `pnpm test` draaien in CI op elke push en pull request, samen met de builds van de beheer-app en de demo-site. Bewuste uitzonderingen in `biome.json`:
+
+- `noAutofocus` uit: sheets en formulieren openen met de focus op het eerste veld (belangrijk op een telefoon).
+- `useSemanticElements` uit: `role="group"` met `aria-label` is gelijkwaardig aan een `fieldset` en voorkomt layoutproblemen.
+- `noUndeclaredEnvVars` uit: alleen relevant voor Turborepo-caching, die niet van omgevingsvariabelen afhangt.
+- `noDescendingSpecificity` uit: te ruis-gevoelig voor onze CSS; de cascade controleren we visueel.
+- `noExplicitAny` uit in testbestanden (vrije JSON-structuren) en `useExhaustiveDependencies` uit voor `apps/admin/src/api.ts` (`useLoad` krijgt zijn afhankelijkheden van de aanroeper).
+
 ## Scripts
 
 | Commando                    | Doel                                                                   |

@@ -18,8 +18,9 @@ const FIELD_LABEL: Record<string, string> = {
 
 /** Haalt regeleinden en stuurtekens weg, zodat gasttekst nooit een mailkop kan verknoeien. */
 const oneLine = (s: string, max = 80) =>
-  s
-    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+  Array.from(s, (ch) => (ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127 ? " " : ch))
+    .join("")
+    .replace(/ {2,}/g, " ")
     .trim()
     .slice(0, max);
 

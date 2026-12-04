@@ -57,9 +57,7 @@ export function ItemEditor() {
     setPrice(i ? (i.priceCents / 100).toFixed(2).replace(".", ",") : "");
     setSectionId(i?.sectionId ?? params.get("sectie") ?? data.sections[0]?.id ?? "");
     setAllergens(i?.allergens ?? []);
-    setAllergenMode(
-      !i || !i.allergensChecked ? "unknown" : i.allergens.length > 0 ? "some" : "none",
-    );
+    setAllergenMode(!i?.allergensChecked ? "unknown" : i.allergens.length > 0 ? "some" : "none");
     setDiets(i?.diets ?? []);
     setMediaId(i?.mediaId ?? null);
   }, [data, params]);

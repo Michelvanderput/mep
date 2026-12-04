@@ -173,7 +173,8 @@ export function Hours() {
                   </span>
                 )}
                 {slots.map((s, si) => (
-                  <div className="timerow" key={`${DAYS[i]}-${s.open}-${s.close}-${si}`}>
+                  // biome-ignore lint/suspicious/noArrayIndexKey: tijdvakken hebben geen id; een sleutel met de tijd erin bouwde het veld bij elke wijziging opnieuw op
+                  <div className="timerow" key={`${DAYS[i]}-${si}`}>
                     <input
                       aria-label={`${DAYS_LONG[i]} open`}
                       className="input"

@@ -71,11 +71,10 @@ export function Inbox() {
         <h1>Inbox</h1>
       </header>
       <main className="content">
-        <div className="chips" role="tablist" aria-label="Status">
+        <div className="chips" role="group" aria-label="Status">
           {STATUS.map((s) => (
             <button
               key={s.id}
-              role="tab"
               type="button"
               className="chip"
               aria-pressed={status === s.id}

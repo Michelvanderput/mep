@@ -20,7 +20,7 @@ const json = (method: string, path: string, body?: unknown, cookie?: string) =>
     ...(body !== undefined && { body: JSON.stringify(body) }),
   });
 
-async function member(email: string, slug: string, role: "owner" | "kitchen", tId: string) {
+async function member(email: string, _slug: string, role: "owner" | "kitchen", tId: string) {
   const [u] = await db.insert(users).values({ email }).returning();
   await db.insert(memberships).values({ tenantId: tId, userId: u?.id as string, role });
   await json("POST", "/auth/request", { email });

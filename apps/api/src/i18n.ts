@@ -7,7 +7,7 @@ import {
   menus,
   pages,
   specials,
-  tenants,
+  type tenants,
   translations,
 } from "@mep/db";
 import {

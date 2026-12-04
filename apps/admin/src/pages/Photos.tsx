@@ -135,7 +135,20 @@ function PhotoSheet({
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  function pick(e: React.MouseEvent<HTMLDivElement>) {
+  function moveFocusWithKeys(e: React.KeyboardEvent<HTMLButtonElement>) {
+    const step = 0.05;
+    const dx = e.key === "ArrowRight" ? step : e.key === "ArrowLeft" ? -step : 0;
+    const dy = e.key === "ArrowDown" ? step : e.key === "ArrowUp" ? -step : 0;
+    if (!dx && !dy) return;
+    e.preventDefault();
+    setFocus((f) => ({
+      x: Math.min(1, Math.max(0, f.x + dx)),
+      y: Math.min(1, Math.max(0, f.y + dy)),
+    }));
+  }
+
+  function pick(e: React.MouseEvent<HTMLButtonElement>) {
+    if (e.detail === 0) return; // toetsenbord-"klik" (Enter) heeft geen positie
     const r = e.currentTarget.getBoundingClientRect();
     setFocus({
       x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)),
@@ -172,13 +185,19 @@ function PhotoSheet({
 
   return (
     <Sheet title="Foto" onClose={onClose}>
-      <div className="focus-wrap" onClick={pick} role="presentation">
+      <button
+        type="button"
+        className="focus-wrap"
+        onClick={pick}
+        onKeyDown={moveFocusWithKeys}
+        aria-label="Kies het belangrijkste deel van de foto. Met de pijltjestoetsen verplaats je het punt."
+      >
         <img src={photoUrl(media.id, 800)} alt="" />
         <span
           className="focus-dot"
           style={{ left: `${focus.x * 100}%`, top: `${focus.y * 100}%` }}
         />
-      </div>
+      </button>
       <span className="hint">
         Tik op het belangrijkste deel van de foto. Dat blijft zichtbaar als de foto wordt
         bijgesneden.

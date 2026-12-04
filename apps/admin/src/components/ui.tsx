@@ -66,14 +66,15 @@ export function Sheet({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   return (
-    <div className="scrim" onClick={onClose} role="presentation">
-      <div
-        className="sheet"
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div className="scrim">
+      <button
+        type="button"
+        className="scrim-backdrop"
+        aria-label="Sluiten"
+        tabIndex={-1}
+        onClick={onClose}
+      />
+      <div className="sheet" role="dialog" aria-modal="true" aria-label={title}>
         <div className="row">
           <h2 className="grow">{title}</h2>
           <button type="button" className="iconbtn" aria-label="Sluiten" onClick={onClose}>
@@ -130,6 +131,7 @@ export function timeAgo(iso: string): string {
 export const icons = {
   today: (
     <svg
+      aria-hidden="true"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -143,6 +145,7 @@ export const icons = {
   ),
   menu: (
     <svg
+      aria-hidden="true"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -155,6 +158,7 @@ export const icons = {
   ),
   clock: (
     <svg
+      aria-hidden="true"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -168,6 +172,7 @@ export const icons = {
   ),
   inbox: (
     <svg
+      aria-hidden="true"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -179,7 +184,7 @@ export const icons = {
     </svg>
   ),
   more: (
-    <svg viewBox="0 0 24 24" fill="currentColor">
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
       <circle cx="5" cy="12" r="2" />
       <circle cx="12" cy="12" r="2" />
       <circle cx="19" cy="12" r="2" />
@@ -197,10 +202,15 @@ export const dateShort = (iso: string) =>
 
 /** Foutmelding bij een formulier: scrolt zichzelf in beeld, zodat je hem niet mist bij een lang formulier. */
 export function FormError({ message }: { message: string }) {
+  // key: een nieuwe melding bouwt het blok opnieuw op en scrolt dus opnieuw in beeld
+  return <FormErrorBlock key={message} message={message} />;
+}
+
+function FormErrorBlock({ message }: { message: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     ref.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [message]);
+  }, []);
   return (
     <div ref={ref} className="err" role="alert" style={{ scrollMarginBottom: 120 }}>
       {message}

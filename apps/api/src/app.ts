@@ -255,7 +255,7 @@ export function createApp({ db, mailer, config, storage }: Deps) {
       .from(tenants)
       .where(eq(tenants.slug, c.req.param("slug")))
       .limit(1);
-    if (!tenant || tenant.status !== "active") return c.json({ error: "Zaak niet gevonden" }, 404);
+    if (tenant?.status !== "active") return c.json({ error: "Zaak niet gevonden" }, 404);
     const b = c.req.valid("json");
 
     // Spambeveiliging (werkt ook serverless, want de tellers staan in de database):

@@ -1,12 +1,19 @@
 name: CI
+
+# Draait op elke push en elke pull request, niet alleen op main: zo merk je een fout op de branch
+# waar je aan werkt, voordat hij live gaat.
 on:
   push:
-    branches: [main]
   pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -18,3 +25,22 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      # Een kapotte build merk je anders pas op Vercel.
+      - run: pnpm --filter @mep/admin build
+      - run: pnpm --filter @mep/site-demo build
+        env:
+          VITE_MEP_API: https://example.invalid/api
+          VITE_MEP_TENANT: demo
+
+  # Waarschuwt bij bekende kwetsbaarheden in afhankelijkheden zonder de build te blokkeren
+  # (er is er nu één, transitief via @vercel/blob).
+  audit:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: pnpm audit --prod --audit-level=high
