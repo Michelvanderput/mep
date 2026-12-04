@@ -161,6 +161,10 @@ Postgres-aanbieder (Neon, gepoolde verbindingen). Doe dit op het echte platform,
 - `noDescendingSpecificity` uit: te ruis-gevoelig voor onze CSS; de cascade controleren we visueel.
 - `noExplicitAny` uit in testbestanden (vrije JSON-structuren) en `useExhaustiveDependencies` uit voor `apps/admin/src/api.ts` (`useLoad` krijgt zijn afhankelijkheden van de aanroeper).
 
+### UI-tests (Playwright)
+
+`pnpm test:e2e` start de API met een in-memory PGlite-database (`dev:local`) en de beheer-app, en draait de tests in een mobiele browser (Pixel 7). Elke test maakt een eigen zaak aan, dus tests hinderen elkaar niet. Eerste keer lokaal: `pnpm --filter @mep/e2e exec playwright install chromium`. `a11y.spec.ts` controleert alle hoofdschermen met axe en faalt bij ernstige WCAG-A/AA-fouten. In CI draait dit als aparte job `e2e`; bij een fout worden de traces bewaard.
+
 ## Scripts
 
 | Commando                    | Doel                                                                   |

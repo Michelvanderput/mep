@@ -46,7 +46,7 @@ branch nooit gedraaid en de beheer-app heeft nul geautomatiseerde tests.
 | **S4 Formulier-hardening** | Klaar | Limiet per bezoeker (gehasht IP, nooit het adres opgeslagen), toegestane websites per zaak met een instelling in de app. |
 | **S7 Fotoformaten** | Klaar | Alleen JPG, PNG, WebP, AVIF en GIF; SVG wordt geweigerd. |
 | **S8 Schorsen/verwijderen** | Klaar | Schorsen blokkeert eigenaar en team (superadmin kan er nog in), site en formulier staan uit. Verwijderen wist alles incl. foto's en losse gebruikers, met typbevestiging. |
-| K3 UI-tests in de repo | Open | |
+| K3 UI-tests in de repo | Klaar | `apps/e2e`: 27 Playwright-tests (inloggen, kaart, tijden, vandaag, inbox, rollen incl. 403's, team/instellingen, zaakbeheer, axe-toegankelijkheidsscan) + CI-job `e2e`. Contrastfouten (`--mute`, `--warn`) zijn hierbij opgelost. |
 | D3 Prullenbak | Open | |
 | D4 Gelijktijdig bewerken | Open | |
 | D5 Back-ups | Open | Vooral accountwerk: zie `docs/LAUNCH-CHECKLIST.md`. |

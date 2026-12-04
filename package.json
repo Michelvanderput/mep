@@ -11,6 +11,7 @@
     "dev": "turbo run dev",
     "test": "turbo run test",
     "typecheck": "turbo run typecheck",
+    "test:e2e": "pnpm --filter @mep/e2e e2e",
     "lint": "biome check .",
     "format": "biome check --write .",
     "db:generate": "pnpm --filter @mep/db generate",

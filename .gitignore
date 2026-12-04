@@ -8,3 +8,7 @@ dist
 .DS_Store
 .pglite
 .vercel
+
+# Playwright
+test-results/
+playwright-report/
