@@ -92,6 +92,10 @@ export function tenantRoutes(
       }
       // Zelfde antwoord voor "bestaat niet" en "geen lid" om zaken niet te verklappen.
       if (!role) return c.json({ error: "Zaak niet gevonden" }, 404);
+      // Geschorst (bv. opgezegd of niet betaald): alleen de superadmin heeft nog toegang.
+      if (tenant.status === "suspended" && !user.isSuperadmin) {
+        return c.json({ error: "Deze zaak is geschorst. Neem contact op met de beheerder." }, 403);
+      }
       c.set("tenant", tenant);
       c.set("role", role);
       await next();

@@ -183,6 +183,72 @@ export function createApp({ db, mailer, config, storage }: Deps) {
     });
   });
 
+  /** Schorsen of weer activeren. Een geschorste zaak: site en formulier uit, alleen de superadmin heeft nog toegang. */
+  app.post("/admin/tenants/:slug/status", requireSuperadmin, async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { status?: string };
+    if (body.status !== "active" && body.status !== "suspended") {
+      return c.json({ error: "Kies actief of geschorst" }, 400);
+    }
+    const [tenant] = await db
+      .update(tenants)
+      .set({ status: body.status })
+      .where(eq(tenants.slug, c.req.param("slug")))
+      .returning();
+    if (!tenant) return c.json({ error: "Zaak niet gevonden" }, 404);
+    await db.insert(auditLog).values({
+      tenantId: tenant.id,
+      userId: (c.get("user") as User).id,
+      action: body.status === "suspended" ? "tenant.suspend" : "tenant.activate",
+    });
+    return c.json({ ok: true, status: tenant.status });
+  });
+
+  /**
+   * Verwijdert een zaak met ALLES: gegevens, foto's, berichten, team en gebruikers die nergens anders
+   * in zitten. Onomkeerbaar; download eerst de export. Vereist `?confirm=<korte naam>`.
+   */
+  app.delete("/admin/tenants/:slug", requireSuperadmin, async (c) => {
+    const slug = c.req.param("slug");
+    if (c.req.query("confirm") !== slug) {
+      return c.json({ error: "Typ de korte naam van de zaak ter bevestiging" }, 400);
+    }
+    const [tenant] = await db.select().from(tenants).where(eq(tenants.slug, slug)).limit(1);
+    if (!tenant) return c.json({ error: "Zaak niet gevonden" }, 404);
+
+    const memberIds = (
+      await db
+        .select({ id: memberships.userId })
+        .from(memberships)
+        .where(eq(memberships.tenantId, tenant.id))
+    ).map((m) => m.id);
+
+    await storage.deletePrefix(tenant.id); // alle foto's van deze zaak
+    await db.delete(auditLog).where(eq(auditLog.tenantId, tenant.id));
+    await db.delete(tenants).where(eq(tenants.id, tenant.id)); // de rest gaat mee via de database
+
+    // Gebruikers die nergens anders lid van zijn (en geen superadmin) mogen niet achterblijven.
+    let removedUsers = 0;
+    for (const id of memberIds) {
+      const [other] = await db
+        .select({ id: memberships.id })
+        .from(memberships)
+        .where(eq(memberships.userId, id))
+        .limit(1);
+      if (other) continue;
+      const gone = await db
+        .delete(usersTable)
+        .where(and(eq(usersTable.id, id), eq(usersTable.isSuperadmin, false)))
+        .returning({ id: usersTable.id });
+      removedUsers += gone.length;
+    }
+    await db.insert(auditLog).values({
+      userId: (c.get("user") as User).id,
+      action: "tenant.delete",
+      data: { slug: tenant.slug, name: tenant.name, removedUsers },
+    });
+    return c.json({ ok: true, removedUsers });
+  });
+
   app.get("/admin/tenants", requireSuperadmin, async (c) => {
     const rows = await db.select().from(tenants).orderBy(desc(tenants.createdAt));
     return c.json({ tenants: rows });

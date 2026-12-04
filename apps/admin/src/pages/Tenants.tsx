@@ -34,6 +34,9 @@ export function Tenants() {
   );
   const [creating, setCreating] = useState(false);
   const [linkFor, setLinkFor] = useState<{ slug: string; name: string } | null>(null);
+  const [manage, setManage] = useState<{ slug: string; name: string; suspended: boolean } | null>(
+    null,
+  );
 
   if (me.loading || (me.data?.user.isSuperadmin && all.loading)) return <Spinner />;
   if (me.error?.status === 401) return <Navigate to="/login" replace />;
@@ -41,13 +44,19 @@ export function Tenants() {
     return <ErrorBox message={me.error?.message ?? "Onbekende fout"} onRetry={me.reload} />;
 
   const isSuper = me.data.user.isSuperadmin;
-  const rows: { slug: string; name: string; sub: string }[] = isSuper
+  const rows: { slug: string; name: string; sub: string; suspended: boolean }[] = isSuper
     ? (all.data ?? []).map((t) => ({
         slug: t.slug,
         name: t.name,
         sub: TYPE_LABELS[t.type] ?? t.type,
+        suspended: t.status === "suspended",
       }))
-    : me.data.tenants.map((t) => ({ slug: t.slug, name: t.name, sub: "Jouw zaak" }));
+    : me.data.tenants.map((t) => ({
+        slug: t.slug,
+        name: t.name,
+        sub: "Jouw zaak",
+        suspended: false,
+      }));
 
   async function logout() {
     await api("/auth/logout", { method: "POST", body: {} });
@@ -79,7 +88,14 @@ export function Tenants() {
                 className="grow"
                 style={{ textDecoration: "none", color: "inherit" }}
               >
-                <div className="t">{t.name}</div>
+                <div className="t">
+                  {t.name}
+                  {t.suspended && (
+                    <span className="pill warn" style={{ marginLeft: 8 }}>
+                      Geschorst
+                    </span>
+                  )}
+                </div>
                 <div className="s">
                   {t.sub} · {t.slug}
                 </div>
@@ -88,10 +104,10 @@ export function Tenants() {
                 <button
                   type="button"
                   className="btn sm"
-                  aria-label={`Inloglink voor de eigenaar van ${t.name}`}
-                  onClick={() => setLinkFor({ slug: t.slug, name: t.name })}
+                  aria-label={`Beheer van ${t.name}`}
+                  onClick={() => setManage({ slug: t.slug, name: t.name, suspended: t.suspended })}
                 >
-                  Inloglink
+                  Beheer
                 </button>
               )}
               <Link
@@ -127,6 +143,20 @@ export function Tenants() {
         />
       )}
       {linkFor && <OwnerLinkSheet tenant={linkFor} onClose={() => setLinkFor(null)} />}
+      {manage && (
+        <TenantAdminSheet
+          tenant={manage}
+          onClose={() => setManage(null)}
+          onLink={() => {
+            setLinkFor({ slug: manage.slug, name: manage.name });
+            setManage(null);
+          }}
+          onChanged={() => {
+            setManage(null);
+            all.reload();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -320,6 +350,118 @@ function OwnerLinkSheet({
           </span>
         </div>
       )}
+    </Sheet>
+  );
+}
+
+/** Beheer van één zaak door de superadmin: inloglink, export, schorsen en definitief verwijderen. */
+function TenantAdminSheet({
+  tenant,
+  onClose,
+  onLink,
+  onChanged,
+}: {
+  tenant: { slug: string; name: string; suspended: boolean };
+  onClose: () => void;
+  onLink: () => void;
+  onChanged: () => void;
+}) {
+  const toast = useToast();
+  const [confirm, setConfirm] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  async function run(fn: () => Promise<unknown>, ok: string) {
+    setBusy(true);
+    try {
+      await fn();
+      toast(ok);
+      onChanged();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Het is niet gelukt", true);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Sheet title={tenant.name} onClose={onClose}>
+      <div className="stack">
+        <button type="button" className="btn block" onClick={onLink}>
+          Inloglink voor de eigenaar
+        </button>
+        <a className="btn block" href={`/api/t/${tenant.slug}/export`} download>
+          Gegevens downloaden (export)
+        </a>
+        <button
+          type="button"
+          className="btn block"
+          disabled={busy}
+          onClick={() =>
+            run(
+              () =>
+                api(`/admin/tenants/${tenant.slug}/status`, {
+                  method: "POST",
+                  body: { status: tenant.suspended ? "active" : "suspended" },
+                }),
+              tenant.suspended ? "Zaak weer actief" : "Zaak geschorst",
+            )
+          }
+        >
+          {tenant.suspended ? "Weer activeren" : "Schorsen"}
+        </button>
+        <span className="hint">
+          {tenant.suspended
+            ? "Deze zaak is geschorst: de website en het formulier staan uit en de eigenaar kan niet inloggen."
+            : "Schorsen zet de website en het formulier uit en blokkeert de eigenaar, zonder iets te verwijderen."}
+        </span>
+        {deleting ? (
+          <div className="card">
+            <p className="t">
+              {tenant.name} definitief verwijderen? Alle gegevens, berichten, foto's en gebruikers
+              die nergens anders in zitten verdwijnen. Dit kan niet ongedaan worden gemaakt.
+              Download eerst de export.
+            </p>
+            <div className="field">
+              <label className="label" htmlFor="del-confirm">
+                Typ <b>{tenant.slug}</b> om te bevestigen
+              </label>
+              <input
+                id="del-confirm"
+                className="input"
+                value={confirm}
+                onChange={(e) => setConfirm(e.target.value)}
+                autoCapitalize="off"
+                autoCorrect="off"
+              />
+            </div>
+            <div className="row">
+              <button
+                type="button"
+                className="btn danger grow"
+                disabled={busy || confirm !== tenant.slug}
+                onClick={() =>
+                  run(
+                    () =>
+                      api(`/admin/tenants/${tenant.slug}?confirm=${encodeURIComponent(confirm)}`, {
+                        method: "DELETE",
+                      }),
+                    `${tenant.name} is verwijderd`,
+                  )
+                }
+              >
+                Definitief verwijderen
+              </button>
+              <button type="button" className="btn grow" onClick={() => setDeleting(false)}>
+                Annuleren
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" className="btn danger block" onClick={() => setDeleting(true)}>
+            Zaak verwijderen…
+          </button>
+        )}
+      </div>
     </Sheet>
   );
 }
