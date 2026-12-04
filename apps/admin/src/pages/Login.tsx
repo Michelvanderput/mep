@@ -84,7 +84,11 @@ export function Verify() {
     started.current = true;
     const token = params.get("token") ?? "";
     api("/auth/verify", { method: "POST", body: { token } })
-      .then(() => navigate("/", { replace: true }))
+      .then((r) =>
+        navigate((r as { mfaPending?: boolean }).mfaPending ? "/login/2fa" : "/", {
+          replace: true,
+        }),
+      )
       .catch((e) => setError(e instanceof Error ? e.message : "Inloggen mislukt"));
   }, [params, navigate]);
 

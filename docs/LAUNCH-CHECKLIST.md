@@ -58,3 +58,12 @@ Zonder eigen domein kan Resend alleen vanaf `onboarding@resend.dev` naar het adr
 4. Verwerkersovereenkomst tekenen en privacyverklaring op zijn site.
 5. Klantsite koppelen (`VITE_MEP_API`, `VITE_MEP_TENANT`), Google Rich Results Test, PageSpeed.
 6. Training van 30 tot 45 minuten; na twee weken een controle.
+
+## 2FA voor het beheeraccount
+
+1. Zet in Vercel (Production) `REQUIRE_2FA_SUPERADMIN=1` en `MFA_ENCRYPTION_KEY` (een lange willekeurige tekst; bewaar hem in je wachtwoordmanager).
+   Zonder `MFA_ENCRYPTION_KEY` wordt `CRON_SECRET` gebruikt. Wijzig de sleutel later niet: dan zijn alle gekoppelde apps onbruikbaar.
+2. Log in als superadmin. Je wordt naar **Beveiliging** gestuurd: koppel je authenticator-app en bewaar de herstelcodes buiten je telefoon.
+3. **Kwijt je telefoon én je herstelcodes?** Zet 2FA uit via de Neon SQL-editor (zet de editor daarvoor tijdelijk op schrijven):
+   `UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL, totp_last_step = NULL, recovery_codes = NULL WHERE email = 'jouw@mail.nl';`
+   Log daarna in met een inloglink en stel 2FA opnieuw in. Hetzelfde geldt voor een eigenaar die zijn telefoon kwijt is: dat kan alleen jij als beheerder.

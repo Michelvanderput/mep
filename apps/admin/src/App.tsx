@@ -11,6 +11,7 @@ import { More } from "./pages/More";
 import { PageEditor } from "./pages/PageEditor";
 import { PagesList } from "./pages/Pages";
 import { Photos } from "./pages/Photos";
+import { Challenge, Security } from "./pages/Security";
 import { Settings } from "./pages/Settings";
 import { Team } from "./pages/Team";
 import { TenantShell } from "./pages/TenantShell";
@@ -23,6 +24,8 @@ export function App() {
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/login/verify" element={<Verify />} />
+      <Route path="/login/2fa" element={<Challenge />} />
+      <Route path="/beveiliging" element={<Security />} />
       <Route path="/" element={<Home />} />
       <Route path="/zaken" element={<Tenants />} />
       <Route path="/t/:slug" element={<TenantShell />}>

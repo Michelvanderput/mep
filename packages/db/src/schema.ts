@@ -64,6 +64,13 @@ export const users = pgTable(
     email: text("email").notNull(),
     name: text("name"),
     isSuperadmin: boolean("is_superadmin").notNull().default(false),
+    /** Versleuteld TOTP-geheim (AES-GCM). Pas actief zodra `totpEnabledAt` gevuld is. */
+    totpSecret: text("totp_secret"),
+    totpEnabledAt: timestamp("totp_enabled_at", { withTimezone: true }),
+    /** Laatst gebruikte 30-seconden-stap: een code werkt maar één keer. */
+    totpLastStep: integer("totp_last_step"),
+    /** SHA-256-hashes van de nog niet gebruikte herstelcodes. */
+    recoveryCodes: text("recovery_codes").array(),
     ...timestamps,
   },
   (t) => [uniqueIndex("users_email_uq").on(t.email)],
@@ -113,6 +120,9 @@ export const sessions = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    /** Ingelogd met de link, maar de tweede stap (2FA-code) moet nog. Zo'n sessie geeft nergens toegang toe. */
+    mfaPending: boolean("mfa_pending").notNull().default(false),
+    mfaAttempts: integer("mfa_attempts").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("sessions_user_idx").on(t.userId)],

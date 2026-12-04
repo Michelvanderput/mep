@@ -133,6 +133,19 @@ export function More() {
             </div>
           </Link>
         )}
+        <Link
+          to="/beveiliging"
+          className="card"
+          style={{ textDecoration: "none", color: "inherit" }}
+        >
+          <div className="row">
+            <div className="grow">
+              <div className="t">Beveiliging</div>
+              <div className="s">Tweestapsverificatie: {me.user.mfaEnabled ? "aan" : "uit"}</div>
+            </div>
+            <span aria-hidden>›</span>
+          </div>
+        </Link>
         <section className="card" aria-label="Binnenkort">
           <div className="label">Binnenkort beschikbaar</div>
           {SOON.map((s) => (

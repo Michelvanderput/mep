@@ -50,7 +50,7 @@ branch nooit gedraaid en de beheer-app heeft nul geautomatiseerde tests.
 | D3 Prullenbak | Open | |
 | D4 Gelijktijdig bewerken | Open | |
 | D5 Back-ups | Open | Vooral accountwerk: zie `docs/LAUNCH-CHECKLIST.md`. |
-| S6 2FA voor superadmin | Open | |
+| S6 2FA voor superadmin | Klaar | TOTP (authenticator-app) voor iedereen, 8 herstelcodes, geheim versleuteld (AES-GCM), code werkt één keer, 5 pogingen per login. Verplicht voor de superadmin met `REQUIRE_2FA_SUPERADMIN=1`. 24 API-tests (RFC 6238-vectoren) + 3 e2e. Nog niet: kortere sessies voor de superadmin, passkeys. |
 | K5 Monitoring | Open | Gratis foutmonitoring en uptime-controle. |
 
 ---

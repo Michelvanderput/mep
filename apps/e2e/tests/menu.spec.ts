@@ -22,7 +22,7 @@ test("kaart opbouwen vanuit niets: kaart, categorie, gerechten met expliciete al
   await page.getByLabel("Prijs").fill("14,50");
   await page.getByRole("button", { name: "Geen allergenen" }).click();
   await page.getByRole("button", { name: "Opslaan" }).click();
-  await expect(page.getByText("Gerookte paling")).toBeVisible();
+  await expect(page.getByText("Gerookte paling", { exact: true })).toBeVisible();
   await expect(page.getByText("€ 14,50")).toBeVisible();
 
   // gerecht 2: niets gekozen => onbekend, en dat is zichtbaar
@@ -61,7 +61,7 @@ test("allergenen kiezen: 'bevat' zonder keuze wordt geweigerd, met keuze opgesla
 
   await page.getByRole("button", { name: "Vis", exact: true }).click();
   await page.getByRole("button", { name: "Opslaan" }).click();
-  await expect(page.getByText("Zalm")).toBeVisible();
+  await expect(page.getByText("Zalm", { exact: true })).toBeVisible();
   const pub = await (await api.get(`/api/public/${tenant.slug}/menus`)).json();
   expect(pub.menus[0].sections[0].items[0].allergens).toEqual(["fish"]);
 });

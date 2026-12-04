@@ -37,6 +37,9 @@ export async function api<T = unknown>(
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    // Halve sessie of verplichte 2FA: stuur door naar de juiste stap in plaats van een foutmelding.
+    const go = data?.mfaRequired ? "/login/2fa" : data?.mfaSetupRequired ? "/beveiliging" : null;
+    if (go && window.location.pathname !== go) window.location.assign(go);
     const msg =
       typeof data?.error === "string"
         ? data.error
@@ -74,7 +77,13 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[]) {
 }
 
 export interface Me {
-  user: { id: string; email: string; name: string | null; isSuperadmin: boolean };
+  user: {
+    id: string;
+    email: string;
+    name: string | null;
+    isSuperadmin: boolean;
+    mfaEnabled: boolean;
+  };
   tenants: {
     tenantId: string;
     slug: string;

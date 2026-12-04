@@ -52,7 +52,7 @@ test("het formulier weigert een andere website zodra de zaak toegestane websites
 
   await page.getByLabel("Toegestane websites voor het formulier").fill("haven-voorbeeld.nl");
   await page.getByRole("button", { name: "Opslaan" }).click();
-  await expect(page.getByText("Opgeslagen")).toBeVisible();
+  await expect(page.getByText("Opgeslagen", { exact: true })).toBeVisible();
 
   const form = { name: "Gast", email: "g@example.nl", message: "hoi" };
   const bad = await page.request.post(`/api/public/${tenant.slug}/forms`, {

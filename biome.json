@@ -9,7 +9,9 @@
       "!pnpm-lock.yaml",
       "!docs",
       "!**/dist",
-      "!**/.vercel"
+      "!**/.vercel",
+      "!**/test-results",
+      "!**/playwright-report"
     ]
   },
   "formatter": {

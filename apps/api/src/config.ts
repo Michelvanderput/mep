@@ -9,6 +9,10 @@ export interface Config {
   functionRegion: string | null;
   /** Zout voor het hashen van IP-adressen (misbruikbeperking). Zet IP_HASH_SALT in productie. */
   ipHashSalt: string;
+  /** Superadmin moet 2FA hebben om iets te mogen. Zet REQUIRE_2FA_SUPERADMIN=1 in productie. */
+  require2faSuperadmin: boolean;
+  /** Sleutel waarmee TOTP-geheimen versleuteld worden (MFA_ENCRYPTION_KEY). */
+  mfaKey: string;
   /** Regio van de database, afgeleid van de host van DATABASE_URL (bv. "eu-central-1"). */
   databaseRegion: string | null;
 }
@@ -45,6 +49,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     cronSecret: env.CRON_SECRET,
     functionRegion: env.VERCEL_REGION ?? null,
     ipHashSalt: env.IP_HASH_SALT ?? env.CRON_SECRET ?? "mep-lokaal",
+    require2faSuperadmin: ["1", "true"].includes(env.REQUIRE_2FA_SUPERADMIN ?? ""),
+    mfaKey: env.MFA_ENCRYPTION_KEY ?? env.CRON_SECRET ?? "mep-lokaal",
     databaseRegion: databaseRegionFromUrl(env.EU_DATABASE_URL ?? env.DATABASE_URL),
   };
 }

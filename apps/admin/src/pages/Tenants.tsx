@@ -67,6 +67,9 @@ export function Tenants() {
     <div className="app">
       <header className="topbar">
         <h1>{isSuper ? "Alle zaken" : "Kies een zaak"}</h1>
+        <Link to="/beveiliging" className="btn sm ghost">
+          Beveiliging
+        </Link>
         <button type="button" className="btn sm ghost" onClick={logout}>
           Uitloggen
         </button>

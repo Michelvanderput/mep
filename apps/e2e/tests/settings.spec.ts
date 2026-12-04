@@ -5,6 +5,8 @@ test("de eigenaar hernoemt zijn zaak en ziet dat terug in de activiteit", async 
   tenant,
 }) => {
   await loginAs(page, tenant.ownerEmail, `/t/${tenant.slug}/instellingen`);
+  // Wacht tot de gegevens geladen zijn, anders overschrijft het laden wat we typen.
+  await expect(page.getByLabel("Naam", { exact: true })).toHaveValue(tenant.name);
   await expect(page.getByRole("button", { name: "Opslaan" })).toBeDisabled(); // niets gewijzigd
 
   await page.getByLabel("Naam", { exact: true }).fill("x");
@@ -52,6 +54,7 @@ test("pagina's: contactgegevens met een foutmelding bij een ongeldig adres, daar
   tenant,
 }) => {
   await loginAs(page, tenant.ownerEmail, `/t/${tenant.slug}/paginas/contact`);
+  await page.waitForLoadState("networkidle"); // formulier is gevuld vanuit de server
   await page.getByLabel("E-mail", { exact: true }).fill("geen-mail");
   await page.getByRole("button", { name: "Opslaan" }).click();
   await expect(page.getByRole("alert")).toContainText("Geen geldig e-mailadres");
@@ -69,6 +72,7 @@ test("evenement: een einde voor het begin geeft een duidelijke melding, wekelijk
   tenant,
 }) => {
   await loginAs(page, tenant.ownerEmail, `/t/${tenant.slug}/evenementen/nieuw`);
+  await page.waitForLoadState("networkidle");
   await page.getByLabel("Titel").fill("Pubquiz");
   await page.getByLabel("Eindigt om").fill("19:00");
   await page.getByRole("button", { name: "Opslaan" }).click();
@@ -77,7 +81,7 @@ test("evenement: een einde voor het begin geeft een duidelijke melding, wekelijk
   await page.getByLabel("Eindigt om").fill("23:00");
   await page.getByRole("button", { name: /^Elke / }).click();
   await page.getByRole("button", { name: "Opslaan" }).click();
-  await expect(page.getByText("Wekelijks")).toBeVisible();
+  await expect(page.getByText("Wekelijks", { exact: true })).toBeVisible();
   const pub = await (await page.request.get(`/api/public/${tenant.slug}/events?limit=3`)).json();
   expect(pub.events).toHaveLength(3);
   expect(new Set(pub.events.map((e: { occurrenceId: string }) => e.occurrenceId)).size).toBe(3);

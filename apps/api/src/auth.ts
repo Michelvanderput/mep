@@ -78,20 +78,25 @@ export async function verifyLogin(db: Database, config: Config, token: string) {
     .returning({ userId: loginTokens.userId });
   if (!used) return null;
 
+  const [user] = await db.select().from(users).where(eq(users.id, used.userId)).limit(1);
   const sessionToken = newToken();
   const expiresAt = new Date(Date.now() + config.sessionTtlMs);
-  await db.insert(sessions).values({ id: hashToken(sessionToken), userId: used.userId, expiresAt });
-  return { sessionToken, expiresAt, userId: used.userId };
+  // Met 2FA aan geeft de link alleen een halve sessie: pas na de code werkt hij echt.
+  const mfaPending = Boolean(user?.totpEnabledAt);
+  await db
+    .insert(sessions)
+    .values({ id: hashToken(sessionToken), userId: used.userId, expiresAt, mfaPending });
+  return { sessionToken, expiresAt, userId: used.userId, mfaPending };
 }
 
 export async function findSessionUser(db: Database, sessionToken: string) {
   const [row] = await db
-    .select({ user: users })
+    .select({ user: users, mfaPending: sessions.mfaPending })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
     .where(and(eq(sessions.id, hashToken(sessionToken)), gt(sessions.expiresAt, new Date())))
     .limit(1);
-  return row?.user ?? null;
+  return row ?? null;
 }
 
 export async function destroySession(db: Database, sessionToken: string) {

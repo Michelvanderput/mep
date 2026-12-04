@@ -16,7 +16,7 @@ import {
   verifyLoginSchema,
 } from "@mep/schemas";
 import { and, count, desc, eq, gte } from "drizzle-orm";
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { cors } from "hono/cors";
 import { createMiddleware } from "hono/factory";
@@ -33,6 +33,14 @@ import {
 import { runCleanup } from "./cleanup";
 import { type Config, isEuDatabaseRegion, isEuFunctionRegion } from "./config";
 import type { Mailer } from "./mailer";
+import {
+  completeChallenge,
+  disable as disableMfa,
+  enable as enableMfa,
+  needsMfaSetup,
+  regenerateRecovery,
+  startSetup,
+} from "./mfa";
 import { notifyNewSubmission } from "./notify";
 import { publicRoutes } from "./routes/public";
 import { tenantRoutes } from "./routes/tenant";
@@ -67,20 +75,34 @@ export function createApp({ db, mailer, config, storage }: Deps) {
   app.use(
     createMiddleware<Env>(async (c, next) => {
       const token = getCookie(c, SESSION_COOKIE);
-      c.set("user", token ? await findSessionUser(db, token) : null);
+      const found = token ? await findSessionUser(db, token) : null;
+      // Een halve sessie (2FA-code nog niet ingevoerd) telt nergens als ingelogd.
+      c.set("user", found && !found.mfaPending ? found.user : null);
+      c.set("mfaPending", Boolean(found?.mfaPending));
       await next();
     }),
   );
 
+  const unauthorized = (c: Context<Env>) =>
+    c.get("mfaPending")
+      ? c.json({ error: "Voer je 2FA-code in", mfaRequired: true }, 401)
+      : c.json({ error: "Niet ingelogd" }, 401);
+
   const requireUser = createMiddleware<Env>(async (c, next) => {
-    if (!c.get("user")) return c.json({ error: "Niet ingelogd" }, 401);
+    if (!c.get("user")) return unauthorized(c);
     await next();
   });
 
   const requireSuperadmin = createMiddleware<Env>(async (c, next) => {
     const user = c.get("user");
-    if (!user) return c.json({ error: "Niet ingelogd" }, 401);
+    if (!user) return unauthorized(c);
     if (!user.isSuperadmin) return c.json({ error: "Geen toegang" }, 403);
+    if (needsMfaSetup(config, user)) {
+      return c.json(
+        { error: "Stel eerst 2FA in voor je beheeraccount", mfaSetupRequired: true },
+        403,
+      );
+    }
     await next();
   });
 
@@ -117,6 +139,73 @@ export function createApp({ db, mailer, config, storage }: Deps) {
       path: "/",
       expires: session.expiresAt,
     });
+    return c.json({ ok: true, mfaPending: session.mfaPending });
+  });
+
+  // --- Twee-staps-verificatie (TOTP) ---
+  const codeBody = async (c: Context<Env>) => {
+    const body = (await c.req.json().catch(() => ({}))) as { code?: unknown };
+    return typeof body.code === "string" ? body.code.slice(0, 32) : "";
+  };
+  const audit = (userId: string, action: string) =>
+    db.insert(auditLog).values({ userId, action, entity: "user", entityId: userId });
+
+  app.get("/auth/2fa", requireUser, (c) => {
+    const user = c.get("user") as User;
+    return c.json({
+      enabled: Boolean(user.totpEnabledAt),
+      required: config.require2faSuperadmin && user.isSuperadmin,
+      recoveryCodesLeft: user.recoveryCodes?.length ?? 0,
+    });
+  });
+
+  app.post("/auth/2fa/setup", requireUser, async (c) => {
+    const setup = await startSetup(db, config, c.get("user") as User);
+    if (!setup) return c.json({ error: "2FA staat al aan" }, 409);
+    return c.json(setup);
+  });
+
+  app.post("/auth/2fa/enable", requireUser, async (c) => {
+    const user = c.get("user") as User;
+    const codes = await enableMfa(db, config, user, await codeBody(c));
+    if (!codes) return c.json({ error: "Die code klopt niet. Probeer de nieuwste code." }, 400);
+    await audit(user.id, "mfa.enable");
+    return c.json({ recoveryCodes: codes });
+  });
+
+  app.post("/auth/2fa/disable", requireUser, async (c) => {
+    const user = c.get("user") as User;
+    if (config.require2faSuperadmin && user.isSuperadmin) {
+      return c.json({ error: "Voor een beheeraccount is 2FA verplicht" }, 403);
+    }
+    if (!(await disableMfa(db, config, user, await codeBody(c)))) {
+      return c.json({ error: "Die code klopt niet" }, 400);
+    }
+    await audit(user.id, "mfa.disable");
+    return c.json({ ok: true });
+  });
+
+  app.post("/auth/2fa/recovery", requireUser, async (c) => {
+    const codes = await regenerateRecovery(db, config, c.get("user") as User, await codeBody(c));
+    if (!codes) return c.json({ error: "Die code klopt niet" }, 400);
+    return c.json({ recoveryCodes: codes });
+  });
+
+  // Tweede stap bij het inloggen: werkt op de halve sessie die de inloglink gaf.
+  app.post("/auth/2fa/challenge", async (c) => {
+    const token = getCookie(c, SESSION_COOKIE);
+    const found = token ? await findSessionUser(db, token) : null;
+    if (!token || !found?.mfaPending) return c.json({ error: "Niet ingelogd" }, 401);
+    const result = await completeChallenge(db, config, token, found.user, await codeBody(c));
+    if (result === "locked") {
+      deleteCookie(c, SESSION_COOKIE, { path: "/" });
+      return c.json(
+        { error: "Te veel pogingen. Vraag een nieuwe inloglink aan.", locked: true },
+        429,
+      );
+    }
+    if (result === "wrong") return c.json({ error: "Die code klopt niet" }, 400);
+    await audit(found.user.id, "mfa.login");
     return c.json({ ok: true });
   });
 
@@ -140,7 +229,13 @@ export function createApp({ db, mailer, config, storage }: Deps) {
       .innerJoin(tenants, eq(tenants.id, memberships.tenantId))
       .where(eq(memberships.userId, user.id));
     return c.json({
-      user: { id: user.id, email: user.email, name: user.name, isSuperadmin: user.isSuperadmin },
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        isSuperadmin: user.isSuperadmin,
+        mfaEnabled: Boolean(user.totpEnabledAt),
+      },
       tenants: rows,
     });
   });

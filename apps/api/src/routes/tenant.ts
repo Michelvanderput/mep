@@ -60,6 +60,7 @@ import type { Config } from "../config";
 import { loadHours as loadHoursFor } from "../hours";
 import { InvalidImageError, processImage } from "../images";
 import type { Mailer } from "../mailer";
+import { needsMfaSetup } from "../mfa";
 import type { Storage } from "../storage";
 import { type Area, can, type Env } from "../types";
 import { zValidator } from "../validate";
@@ -76,7 +77,17 @@ export function tenantRoutes(
   r.use(
     createMiddleware<Env>(async (c, next) => {
       const user = c.get("user");
-      if (!user) return c.json({ error: "Niet ingelogd" }, 401);
+      if (!user) {
+        return c.get("mfaPending")
+          ? c.json({ error: "Voer je 2FA-code in", mfaRequired: true }, 401)
+          : c.json({ error: "Niet ingelogd" }, 401);
+      }
+      if (needsMfaSetup(ctx.config, user)) {
+        return c.json(
+          { error: "Stel eerst 2FA in voor je beheeraccount", mfaSetupRequired: true },
+          403,
+        );
+      }
       const slug = c.req.param("slug") ?? "";
       const [tenant] = await db.select().from(tenants).where(eq(tenants.slug, slug)).limit(1);
       if (!tenant) return c.json({ error: "Zaak niet gevonden" }, 404);
