@@ -6,7 +6,8 @@ import { blobStorage, diskStorage } from "./storage";
 
 /** Bouwt de app uit omgevingsvariabelen. Gedeeld door de lokale server en Vercel. */
 export function createRuntime(env: NodeJS.ProcessEnv = process.env) {
-  const url = env.DATABASE_URL;
+  // EU_DATABASE_URL (Neon Frankfurt, via Vercel-integratie met prefix EU) gaat voor op DATABASE_URL.
+  const url = env.EU_DATABASE_URL ?? env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL ontbreekt (zie .env.example)");
 
   if (!env.RESEND_API_KEY && env.NODE_ENV === "production") {
