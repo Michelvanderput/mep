@@ -35,6 +35,26 @@ branch nooit gedraaid en de beheer-app heeft nul geautomatiseerde tests.
 
 ---
 
+## Voortgang P1 (bijgewerkt)
+
+| P1 | Status | Wat er gedaan is |
+|---|---|---|
+| **K1 Linter** | Klaar | Aanbevolen regels weer aan. Dit leverde echte meldingen op: ARIA-fouten (tabs met `aria-pressed`), icoontjes zonder verberging, een tijdvak-sleutel die het veld bij elke wijziging opnieuw opbouwde, en meer. Bewuste uitzonderingen staan in de README. |
+| **K2 CI** | Klaar | Draait op elke push en pull request, met de builds van beheer-app en demo-site en een niet-blokkerende `pnpm audit`. (Nog niet gezien draaien op GitHub zelf.) |
+| **S5 Headers** | Klaar | Strikte CSP en beveiligingsheaders op de beheer-app, getest op alle schermen zonder één overtreding. Zod draait in de browser eval-vrij. |
+| **S3 Formulierdata** | Klaar | Extra velden begrensd (20 sleutels, 2 KB). |
+| **S4 Formulier-hardening** | Klaar | Limiet per bezoeker (gehasht IP, nooit het adres opgeslagen), toegestane websites per zaak met een instelling in de app. |
+| **S7 Fotoformaten** | Klaar | Alleen JPG, PNG, WebP, AVIF en GIF; SVG wordt geweigerd. |
+| **S8 Schorsen/verwijderen** | Klaar | Schorsen blokkeert eigenaar en team (superadmin kan er nog in), site en formulier staan uit. Verwijderen wist alles incl. foto's en losse gebruikers, met typbevestiging. |
+| K3 UI-tests in de repo | Open | |
+| D3 Prullenbak | Open | |
+| D4 Gelijktijdig bewerken | Open | |
+| D5 Back-ups | Open | Vooral accountwerk: zie `docs/LAUNCH-CHECKLIST.md`. |
+| S6 2FA voor superadmin | Open | |
+| K5 Monitoring | Open | Gratis foutmonitoring en uptime-controle. |
+
+---
+
 ## 2. Wat er staat (feiten)
 
 | Onderdeel | Stand |
