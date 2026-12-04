@@ -14,7 +14,10 @@ const root = new URL("..", import.meta.url).pathname;
 const out = join(root, ".vercel/output");
 const run = (cmd) => execSync(cmd, { cwd: root, stdio: "inherit" });
 
-if (process.env.VERCEL_ENV === "production" && (process.env.EU_DATABASE_URL || process.env.DATABASE_URL)) {
+if (
+  process.env.VERCEL_ENV === "production" &&
+  (process.env.EU_DATABASE_URL || process.env.DATABASE_URL)
+) {
   console.log("→ Databasemigraties");
   run("pnpm db:migrate");
 }
