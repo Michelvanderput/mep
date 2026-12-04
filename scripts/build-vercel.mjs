@@ -9,6 +9,7 @@ import { cp, mkdir, realpath, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join, sep } from "node:path";
 import { build } from "esbuild";
+import { headerRoute } from "./security-headers.mjs";
 
 const root = new URL("..", import.meta.url).pathname;
 const out = join(root, ".vercel/output");
@@ -77,6 +78,7 @@ await writeFile(
     version: 3,
     crons: [{ path: "/api/cron/cleanup", schedule: "0 3 * * *" }],
     routes: [
+      headerRoute,
       { src: "/api(?:/.*)?", dest: "/api" },
       { handle: "filesystem" },
       { src: "/(.*)", dest: "/index.html" },

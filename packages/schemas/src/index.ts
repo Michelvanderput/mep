@@ -1,3 +1,4 @@
+import "./zod-setup";
 import { z } from "zod";
 
 /** Alle modules die per klant aan/uit gezet kunnen worden (zie docs/PLAN.md §4). */
